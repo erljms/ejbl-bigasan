@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/utils/input_validator.dart';
 import '../../models/user_profile.dart';
 import '../../providers/app_providers.dart';
 
@@ -171,7 +172,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               onPressed: () {
                 if (step == 1) {
                   final email = emailCtrl.text.trim().toLowerCase();
-                  final emailErr = _emailValidationError(email);
+                  final emailErr =
+        _emailValidationError(email) ?? InputValidator.validateEmail(email);
                   if (emailErr != null) {
                     setDialogState(() => dialogError = emailErr);
                     return;
@@ -239,7 +241,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final email = _emailController.text.trim().toLowerCase();
     final password = _passwordController.text;
 
-    final emailErr = _emailValidationError(email);
+    final emailErr =
+        _emailValidationError(email) ?? InputValidator.validateEmail(email);
     if (emailErr != null) {
       setState(() => _errorMessage = emailErr);
       return;

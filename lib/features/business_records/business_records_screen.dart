@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/currency_formatter.dart';
+import '../../core/utils/input_validator.dart';
 import '../../models/consignment_client.dart';
 import '../../providers/app_providers.dart';
 import '../../widgets/app_header.dart';
@@ -32,14 +33,19 @@ class _BusinessRecordsScreenState extends ConsumerState<BusinessRecordsScreen> {
   }
 
   Future<void> _handleReconciliation(double expectedCash) async {
-    final counted = double.tryParse(_countedCashController.text);
-    if (counted == null) {
+    final cashErr = InputValidator.validateNonNegativeNumber(
+      _countedCashController.text,
+      fieldName: 'Counted cash',
+      required: true,
+    );
+    if (cashErr != null) {
       setState(() {
-        _reconciliationMessage = 'Please enter counted cash amount.';
+        _reconciliationMessage = cashErr;
         _reconciliationColor = Colors.amber;
       });
       return;
     }
+    final counted = double.parse(_countedCashController.text.trim());
 
     final diff = counted - expectedCash;
     String msg;
@@ -144,9 +150,26 @@ class _BusinessRecordsScreenState extends ConsumerState<BusinessRecordsScreen> {
                 ),
                 ElevatedButton(
                   onPressed: () async {
-                    final amount =
-                        double.tryParse(amountController.text) ?? 0.0;
-                    if (amount <= 0) return;
+                    final amtErr = InputValidator.validatePositiveNumber(
+                      amountController.text,
+                      fieldName: 'Payment amount',
+                    );
+                    final refErr = InputValidator.validateCode(
+                      refController.text,
+                      fieldName: 'Reference / OR number',
+                      required: false,
+                    );
+                    final validationError = amtErr ?? refErr;
+                    if (validationError != null) {
+                      ScaffoldMessenger.of(this.context).showSnackBar(
+                        SnackBar(
+                          content: Text(validationError),
+                          backgroundColor: AppColors.dangerText,
+                        ),
+                      );
+                      return;
+                    }
+                    final amount = double.parse(amountController.text.trim());
                     Navigator.pop(ctx);
                     final repo = ref.read(ejblRepoProvider);
                     try {
@@ -154,8 +177,8 @@ class _BusinessRecordsScreenState extends ConsumerState<BusinessRecordsScreen> {
                         clientId: client.id,
                         amount: amount,
                         paymentMethod: paymentMethod,
-                        refNo: refController.text.isNotEmpty
-                            ? refController.text
+                        refNo: refController.text.trim().isNotEmpty
+                            ? refController.text.trim()
                             : 'CR-REC',
                       );
                       ref.read(appDataNotifierProvider.notifier).refresh();
