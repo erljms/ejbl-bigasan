@@ -1,7 +1,12 @@
 -- =============================================================================
 -- EJBL Backend Verification Suite (Safe Rollback — leaves ZERO test data!)
--- Run this in Supabase SQL Editor AFTER running 001, 002, and seed.sql, and
+-- Run this in Supabase SQL Editor AFTER running 001, 002, 003, and seed.sql, and
 -- after creating your 3 test profiles (admin, manager, staff).
+--
+-- LIMITATION: The SQL Editor runs as `postgres`, which bypasses RLS, and every RPC
+-- is SECURITY DEFINER. This suite therefore verifies RPC role guards and business
+-- logic only. It does NOT verify RLS table policies; test those by signing in
+-- through the app (or with SET ROLE authenticated) as each role.
 --
 -- What it tests inside a single transaction (rolled back at the end):
 --   1. receive_stock() — 2 FIFO batches at different puhunan/kg + auto COGS + CDJ/GL

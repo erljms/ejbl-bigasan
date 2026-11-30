@@ -122,12 +122,12 @@ Academic Year 2026–2027
 
 | Number | Title | Page |
 | --- | --- | --- |
-| 1 | Conceptual Paradigm of the EJBL System (IPO Diagram — To Be Inserted) | TBD |
-| 2 | Proposed System Architecture of EJBL (Flutter/Dart & Supabase — To Be Inserted) | TBD |
-| 3 | Internal-Only Context Diagram and System Decomposition (To Be Inserted) | TBD |
-| 4 | Data Flow Diagrams — Levels 0, 1, and 2 (To Be Inserted) | TBD |
-| 5 | Entity Relationship Diagram (ERD — To Be Inserted After Schema Finalization) | TBD |
-| 6 | Use Case Diagram and System Flowchart (To Be Inserted) | TBD |
+| 1 | Conceptual Paradigm of the EJBL System (IPO Diagram) | TBD |
+| 2 | Proposed System Architecture of EJBL (Flutter/Dart & Supabase) | TBD |
+| 3 | Internal-Only Context Diagram and System Decomposition | TBD |
+| 4 | Data Flow Diagrams — Levels 0, 1, and 2 | TBD |
+| 5 | Entity Relationship Diagram (ERD) of the EJBL Database | TBD |
+| 6 | Use Case Diagram and System Flowchart | TBD |
 
 ---
 
@@ -155,13 +155,13 @@ To address these confirmed operational and bookkeeping challenges, the proponent
 
 This study is anchored on two established information systems theories that explain why aligning software design with EJBL Bigasan's actual operational tasks leads to measurable quality and operational benefits.
 
-**Task-Technology Fit (TTF) Theory. **Proposed by Goodhue and Thompson (1995), Task-Technology Fit Theory posits that an information system improves individual and organizational performance only to the degree that its functionalities fit the user's specific task portfolio. When small retail enterprises rely on general-purpose spreadsheets alongside handwritten statutory ledgers, a structural mismatch arises between interdependent financial workflows and disconnected tools. In this study, TTF guides the design of EJBL's four integrated modules so that a single daily Log entry automatically populates Business Records, incoming rice deliveries automatically update FIFO cost batches and COGS expenses, consignment deliveries deduct stock immediately while deferring cashbook income until payment collection, and verified transactions post automatically into the four BIR books.
+**Task-Technology Fit (TTF) Theory.** Proposed by Goodhue and Thompson (1995), Task-Technology Fit Theory posits that an information system improves individual and organizational performance only to the degree that its functionalities fit the user's specific task portfolio. When small retail enterprises rely on general-purpose spreadsheets alongside handwritten statutory ledgers, a structural mismatch arises between interdependent financial workflows and disconnected tools. In this study, TTF guides the design of EJBL's four integrated modules so that a single daily Log entry automatically populates Business Records, incoming rice deliveries automatically update FIFO cost batches and COGS expenses, consignment deliveries deduct stock immediately while deferring cashbook income until payment collection, and verified transactions post automatically into the four BIR books.
 
-**DeLone and McLean Information Systems Success Model. **Originally introduced in 1992 and updated by DeLone and McLean (2003), the Information Systems Success Model evaluates system effectiveness across six interrelated dimensions: System Quality, Information Quality, Service Quality, Intention to Use/Use, User Satisfaction, and Net Benefits. In EJBL, System Quality corresponds to technical reliability, responsiveness, usability, and role-based security enforced via Supabase Row Level Security (RLS), while Information Quality reflects accurate FIFO batch costing, consistent cashbook reconciliation, preserved void/cancel audit trails, and structured BIR ledger outputs. This model directly anchors the study's planned evaluation using ISO/IEC 25010:2011 product quality standards and the System Usability Scale (SUS).
+**DeLone and McLean Information Systems Success Model.** Originally introduced in 1992 and updated by DeLone and McLean (2003), the Information Systems Success Model evaluates system effectiveness across six interrelated dimensions: System Quality, Information Quality, Service Quality, Intention to Use/Use, User Satisfaction, and Net Benefits. In EJBL, System Quality corresponds to technical reliability, responsiveness, usability, and role-based security enforced via Supabase Row Level Security (RLS), while Information Quality reflects accurate FIFO batch costing, consistent cashbook reconciliation, preserved void/cancel audit trails, and structured BIR ledger outputs. This model directly anchors the study's planned evaluation using ISO/IEC 25010:2011 product quality standards and the System Usability Scale (SUS).
 
 ## Conceptual Framework
 
-The study adopts the Input–Process–Output (IPO) conceptual paradigm, paired with an evaluation and feedback loop, to map how EJBL Bigasan's operational data, technical architecture, and quality standards produce the proposed mobile system. Table 1 summarizes the IPO conceptual framework (Figure 1 visual diagram to be inserted upon finalization of system schematics).
+The study adopts the Input–Process–Output (IPO) conceptual paradigm, paired with an evaluation and feedback loop, to map how EJBL Bigasan's operational data, technical architecture, and quality standards produce the proposed mobile system. Table 1 summarizes the IPO conceptual framework, and Figure 1 presents it as a diagram.
 
 *Table 1. Input–Process–Output (IPO) Conceptual Paradigm of the Proposed EJBL System*
 
@@ -181,9 +181,9 @@ The study adopts the Input–Process–Output (IPO) conceptual paradigm, paired 
 • External bookkeeper verification of 4 BIR book column layouts
 
 Agile Iterative-Incremental Development:
-• Sprint 1: Auth, RBAC, Inventory & Rice Price Guide
-• Sprint 2: Log (In/Out), Auto Business Records, Void Audit
-• Sprint 3: FIFO Batch Costing, Restock-to-COGS, Consignment
+• Sprint 1: Auth, RBAC, Inventory, Rice Price Guide, FIFO Stock Receiving & Restock-to-COGS
+• Sprint 2: Log (In/Out) with FIFO Deduction, Auto Business Records, Void Audit
+• Sprint 3: B2B Consignment & Low-Stock Alerts
 • Sprint 4: 4 BIR Books, Capital, Owner Manual Edit & PDF Export | Developed Application:
 • EJBL: An Integrated Sales, Expense Tracking, Basic Bookkeeping, and FIFO Inventory Management System (Android & Web PWA application via Flutter/Dart + Supabase)
 
@@ -206,7 +206,11 @@ Key Operational & Research Outputs:
 • SUS usability score & adjective rating
 • External bookkeeping format validation feedback |
 
-As shown in Table 1, EJBL Bigasan's actual operational records, pricing rules, and bookkeeping requirements constitute the primary inputs alongside the chosen Flutter/Dart and Supabase stack and standardized evaluation frameworks. Through Agile iterative-incremental development and testing, these inputs are transformed into an integrated internal-use mobile application whose quality, usability, and bookkeeping format alignment are validated through structured evaluation and feedback.
+![Figure 1. Conceptual Paradigm of the EJBL System (IPO Diagram)](diagrams/fig1_ipo_conceptual_framework.png)
+
+*Figure 1. Conceptual Paradigm of the EJBL System (IPO Diagram)*
+
+As shown in Table 1 and Figure 1, EJBL Bigasan's actual operational records, pricing rules, and bookkeeping requirements constitute the primary inputs alongside the chosen Flutter/Dart and Supabase stack and standardized evaluation frameworks. Through Agile iterative-incremental development and testing, these inputs are transformed into an integrated internal-use mobile application whose quality, usability, and bookkeeping format alignment are validated through structured evaluation and feedback.
 
 ## Statement of the Problem
 
@@ -215,7 +219,8 @@ EJBL Bigasan currently relies on a sales notebook, disconnected Microsoft Excel 
 1. What operational, inventory costing, and bookkeeping challenges are experienced by EJBL Bigasan under its existing multi-sheet Excel and manual BIR ledger recording workflow?
 1. How can an integrated mobile application be designed and developed to consolidate daily sales and expense logging, automated Business Records generation, FIFO batch inventory management, role-based access control with preserved void/cancel audit trails, and automated posting to the four BIR books?
 1. What is the level of software product quality of the developed EJBL system as evaluated by IT evaluator(s) and internal users based on ISO/IEC 25010:2011 standards in terms of functional suitability, performance efficiency, compatibility, usability, reliability, security, maintainability, and portability?
-1. What is the level of perceived usability of the developed system based on the System Usability Scale (SUS), and how accurately do the generated bookkeeping outputs conform to the required structure of the four BIR books as evaluated by an external bookkeeper or accountant?
+1. What is the level of perceived usability of the developed system based on the System Usability Scale (SUS)?
+1. How accurately do the generated bookkeeping outputs conform to the required structure of the four BIR books as evaluated by an external bookkeeper or accountant?
 ## Objective of the Study
 
 ### General Objective
@@ -233,42 +238,42 @@ To design, develop, and evaluate EJBL: An Integrated Sales, Expense Tracking, Ba
 
 ### Scope
 
-- **Target Establishment and Locale: **Developed exclusively for the internal operations of EJBL Bigasan at Blk 9 Lot 1, Phase 5E, Verdantpoint, San Isidro, Rodriguez, Rizal, Philippines, 1860.
-- **Platform and Connectivity: **Cross-platform application targeting Android devices and Web browsers (Progressive Web App / PWA) built with Flutter and Dart, operating online with a centralized Supabase backend (PostgreSQL, Authentication, Row Level Security, and atomic database functions).
-- **Four Integrated Modules: **(1) Log (Log In sales with continuous SI starting from 1 and auto-generated NSI, multi-item orders, tiered walk-in/delivery pricing, delivery fee income, cash/online/split payments with reference numbers; Log Out expenses) auto-populating Business Records; (2) Business Records (Cashbook monitoring cash box, GCash/online balances, overages/shortages, and consignment collections, plus Expenses ledger); (3) Inventory (FIFO batch costing per delivery puhunan/kg, automatic COGS expense creation on restock, immediate stock deduction on sales and consignment deliveries, ordering-point monitoring, and integrated rice code/price guide); and (4) BIR Books and Capital (auto-populated General Ledger, Cash Receipts Journal, Cash Disbursements Journal, and General Journal, plus Capital tracking, Owner manual edits/entries, and PDF export).
-- **Internal Role-Based Access Control: **Although EJBL Bigasan currently operates with one owner and one cousin assisting with deliveries, the system implements three internal roles to support current delegation and future expansion: Employee/Staff (add and save Log entries; view Inventory; no price overrides; no access to Business Records, Capital, or BIR Books); Manager (add, edit, save, and void/cancel Log entries with every void/cancellation preserved in an audit log; full Inventory management; authorized price overrides; view-only access to Business Records); and Admin/Owner (full access to all modules, including Business Records, Capital, review of all voided/cancelled records, manual entries/edits on the BIR Books, and PDF export).
-- **System Boundary: **Internal use only. Suppliers and B2B consignment clients exist strictly as internal database records/tables rather than external system users. The bookkeeper or CPA serves solely as an external evaluator of the four BIR books and does not hold an operational system login.
+- **Target Establishment and Locale:** Developed exclusively for the internal operations of EJBL Bigasan at Blk 9 Lot 1, Phase 5E, Verdantpoint, San Isidro, Rodriguez, Rizal, Philippines, 1860.
+- **Platform and Connectivity:** Cross-platform application targeting Android devices and Web browsers (Progressive Web App / PWA) built with Flutter and Dart, operating online with a centralized Supabase backend (PostgreSQL, Authentication, Row Level Security, and atomic database functions).
+- **Four Integrated Modules:** (1) Log (Log In sales with continuous SI starting from 1 and auto-generated NSI, multi-item orders, tiered walk-in/delivery pricing, delivery fee income, cash/online/split payments with reference numbers; Log Out expenses) auto-populating Business Records; (2) Business Records (Cashbook monitoring cash box, GCash/online balances, overages/shortages, and consignment collections, plus Expenses ledger); (3) Inventory (FIFO batch costing per delivery puhunan/kg, automatic COGS expense creation on restock, immediate stock deduction on sales and consignment deliveries, ordering-point monitoring, and integrated rice code/price guide); and (4) BIR Books and Capital (auto-populated General Ledger, Cash Receipts Journal, Cash Disbursements Journal, and General Journal, plus Capital tracking, Owner manual edits/entries, and PDF export).
+- **Internal Role-Based Access Control:** Although EJBL Bigasan currently operates with one owner and one cousin assisting with deliveries, the system implements three internal roles to support current delegation and future expansion: Employee/Staff (add and save Log entries; view Inventory; no price overrides; no access to Business Records, Capital, or BIR Books); Manager (add, edit, save, and void/cancel Log entries with every void/cancellation preserved in an audit log; full Inventory management; authorized price overrides; view-only access to Business Records); and Admin/Owner (full access to all modules, including Business Records, Capital, review of all voided/cancelled records, manual entries/edits on the BIR Books, and PDF export).
+- **System Boundary:** Internal use only. Suppliers and B2B consignment clients exist strictly as internal database records/tables rather than external system users. The bookkeeper or CPA serves solely as an external evaluator of the four BIR books and does not hold an operational system login.
 ### Limitations
 
-- **Platform & Online-Only Operation: Native Apple iOS (App Store/IPA) builds are excluded from the current scope; iOS devices may access the system only via the web browser/PWA. **The application requires an active internet connection to communicate with Supabase. Offline transaction entry and local-to-cloud conflict synchronization are excluded from the current scope.
-- **No External Portals or Payment Gateways: **The system does not include a customer-facing e-commerce storefront, delivery rider GPS tracker, supplier portal, automated payment gateway checkout, or external CPA login portal.
-- **BIR Regulatory Compliance Boundary: **While EJBL structures and exports the four BIR books to PDF to assist bookkeeping preparation, the application is not a BIR-accredited Computerized Accounting System (CAS) and does not replace official BIR registration, Permit to Use (PTU) for loose-leaf books, Acknowledgement Certificate (AC) for computerized books, tax return computation, or eBIRForms/eFPS filing. Final column formats of the four BIR books depend on pending external confirmation from a bookkeeper or accountant.
-- **PDF Export Scope: **PDF export is scoped exclusively to the four BIR books in the initial release; exporting Business Records or Inventory reports is excluded for now.
-- **Evaluation Sample Size: **Operational evaluation is bounded by EJBL Bigasan's actual small-enterprise staffing (owner and delivery helper), supplemented by planned technical and bookkeeping evaluations from invited external IT and bookkeeping evaluators.
+- **Platform & Online-Only Operation:** Native Apple iOS (App Store/IPA) builds are excluded from the current scope; iOS devices may access the system only via the web browser/PWA. The application requires an active internet connection to communicate with Supabase. Offline transaction entry and local-to-cloud conflict synchronization are excluded from the current scope.
+- **No External Portals or Payment Gateways:** The system does not include a customer-facing e-commerce storefront, delivery rider GPS tracker, supplier portal, automated payment gateway checkout, or external CPA login portal.
+- **BIR Regulatory Compliance Boundary:** While EJBL structures and exports the four BIR books to PDF to assist bookkeeping preparation, the application is not a BIR-accredited Computerized Accounting System (CAS) and does not replace official BIR registration, Permit to Use (PTU) for loose-leaf books, Acknowledgement Certificate (AC) for computerized books, tax return computation, or eBIRForms/eFPS filing. Final column formats of the four BIR books depend on pending external confirmation from a bookkeeper or accountant.
+- **PDF Export Scope:** PDF export is scoped exclusively to the four BIR books in the initial release; exporting Business Records or Inventory reports is excluded for now.
+- **Evaluation Sample Size:** Operational evaluation is bounded by EJBL Bigasan's actual small-enterprise staffing (owner and delivery helper), supplemented by planned technical and bookkeeping evaluations from invited external IT and bookkeeping evaluators.
 ## Significance of the Study
 
-- **Business Owner (Admin) of EJBL Bigasan: **Eliminates repetitive manual encoding across separate Excel worksheets and manual transcription into four physical BIR books, provides accurate batch-level FIFO cost and profit visibility, streamlines consignment and cashbox reconciliation, and protects financial integrity through a preserved void/cancel audit trail.
-- **Store Personnel and Future Staff/Managers: **Simplifies daily transaction recording via an integrated rice code and tiered price guide while enforcing clear permission boundaries that reduce computation errors and accidental financial alterations.
-- **External Bookkeeper / Accountant: **Receives organized, reconciled, PDF-exportable bookkeeping ledgers tied directly to underlying sales, expenses, and capital entries, reducing verification effort during periodic reviews.
-- **Researchers (PUP DIT Students): **Strengthens applied competency in translating real-world retail accounting, FIFO inventory logic, and database-enforced security into a production-minded mobile information system.
-- **Future Researchers: **Provides a documented reference architecture and empirical evaluation for integrated sales, FIFO inventory, and basic bookkeeping applications designed for Philippine micro and small retail enterprises.
+- **Business Owner (Admin) of EJBL Bigasan:** Eliminates repetitive manual encoding across separate Excel worksheets and manual transcription into four physical BIR books, provides accurate batch-level FIFO cost and profit visibility, streamlines consignment and cashbox reconciliation, and protects financial integrity through a preserved void/cancel audit trail.
+- **Store Personnel and Future Staff/Managers:** Simplifies daily transaction recording via an integrated rice code and tiered price guide while enforcing clear permission boundaries that reduce computation errors and accidental financial alterations.
+- **External Bookkeeper / Accountant:** Receives organized, reconciled, PDF-exportable bookkeeping ledgers tied directly to underlying sales, expenses, and capital entries, reducing verification effort during periodic reviews.
+- **Researchers (PUP DIT Students):** Strengthens applied competency in translating real-world retail accounting, FIFO inventory logic, and database-enforced security into a production-minded mobile information system.
+- **Future Researchers:** Provides a documented reference architecture and empirical evaluation for integrated sales, FIFO inventory, and basic bookkeeping applications designed for Philippine micro and small retail enterprises.
 ## Definition of Terms
 
 The following terms are defined conceptually and operationally for uniform understanding throughout the study:
 
-- **Basic Bookkeeping: **Conceptually, the systematic recording and classification of financial transactions into journals and ledgers. Operationally, EJBL's module that automatically posts sales, expenses, owner contributions, and withdrawals into four BIR-aligned books with Owner manual adjustment and PDF export capabilities.
-- **BIR Books of Accounts: **Conceptually, official accounting records mandated by the Bureau of Internal Revenue for registered businesses in the Philippines. Operationally, the four digital ledgers integrated in EJBL: General Ledger, Cash Receipts Journal, Cash Disbursements Journal, and General Journal.
-- **Business Records: **Operationally, the consolidated financial tracking module in EJBL—auto-populated from Log entries—comprising the Cashbook and categorized Expenses ledger, accessible as view-only to Managers and fully editable by the Admin/Owner.
-- **Consignment: **Conceptually, an arrangement in which goods are released to a buyer with payment deferred under agreed terms. Operationally, B2B credit deliveries at EJBL Bigasan where rice stock is deducted from Inventory immediately upon delivery, while cash inflow is recorded in the Cashbook and Cash Receipts Journal only upon full or partial payment collection.
-- **First-In, First-Out (FIFO): **Conceptually, an inventory valuation method assuming the earliest acquired inventory is sold or issued first. Operationally, EJBL's batch-costing mechanism that tracks unit purchase cost (puhunan/kg) per supplier delivery and deducts outgoing sales from the oldest remaining stock batch.
-- **ISO/IEC 25010:2011: **Conceptually, the international SQuaRE standard defining eight software product quality characteristics. Operationally, the standardized evaluation model used by IT evaluator(s) and internal users to rate EJBL's technical quality.
-- **Log Module: **Operationally, EJBL's primary daily encoding screen divided into Log In (sales transactions) and Log Out (operating expenses) that automatically populates Business Records upon saving.
-- **Non-Sales Invoice (NSI): **Operationally, an auto-generated sequential internal transaction reference assigned to sales where the customer declines a physical official receipt.
-- **Puhunan: **Conceptually, a Filipino business term denoting capital or acquisition cost. Operationally, the unit purchase cost per kilogram of rice recorded for each incoming supplier delivery batch to compute FIFO Cost of Goods Sold.
-- **Role-Based Access Control (RBAC): **Conceptually, an access control mechanism restricting system permissions according to assigned user roles (Sandhu et al., 1996). Operationally, Supabase Row Level Security policies separating Employee/Staff, Manager, and Admin/Owner privileges in EJBL.
-- **Sales Invoice (SI): **Conceptually, a commercial receipt documenting the sale of goods. Operationally, a continuous receipt number starting from 1 corresponding to EJBL Bigasan's physical receipt booklet for sales issued with receipts.
-- **System Usability Scale (SUS): **Conceptually, a standardized ten-item Likert questionnaire developed by Brooke (1996) to measure perceived usability on a 0–100 scale. Operationally, the usability instrument administered to EJBL users during evaluation.
-- **Void/Cancel Audit Trail: **Operationally, EJBL's control mechanism that retains every Manager-voided or cancelled Log record—alongside user ID, timestamp, and reason—in a stored log visible to the Admin/Owner instead of permanently deleting financial records.
+- **Basic Bookkeeping:** Conceptually, the systematic recording and classification of financial transactions into journals and ledgers. Operationally, EJBL's module that automatically posts sales, expenses, owner contributions, and withdrawals into four BIR-aligned books with Owner manual adjustment and PDF export capabilities.
+- **BIR Books of Accounts:** Conceptually, official accounting records mandated by the Bureau of Internal Revenue for registered businesses in the Philippines. Operationally, the four digital ledgers integrated in EJBL: General Ledger, Cash Receipts Journal, Cash Disbursements Journal, and General Journal.
+- **Business Records:** Operationally, the consolidated financial tracking module in EJBL—auto-populated from Log entries—comprising the Cashbook and categorized Expenses ledger, accessible as view-only to Managers and fully editable by the Admin/Owner.
+- **Consignment:** Conceptually, an arrangement in which goods are released to a buyer with payment deferred under agreed terms. Operationally, B2B credit deliveries at EJBL Bigasan where rice stock is deducted from Inventory immediately upon delivery, while cash inflow is recorded in the Cashbook and Cash Receipts Journal only upon full or partial payment collection.
+- **First-In, First-Out (FIFO):** Conceptually, an inventory valuation method assuming the earliest acquired inventory is sold or issued first. Operationally, EJBL's batch-costing mechanism that tracks unit purchase cost (puhunan/kg) per supplier delivery and deducts outgoing sales from the oldest remaining stock batch.
+- **ISO/IEC 25010:2011:** Conceptually, the international SQuaRE standard defining eight software product quality characteristics. Operationally, the standardized evaluation model used by IT evaluator(s) and internal users to rate EJBL's technical quality.
+- **Log Module:** Operationally, EJBL's primary daily encoding screen divided into Log In (sales transactions) and Log Out (operating expenses) that automatically populates Business Records upon saving.
+- **Non-Sales Invoice (NSI):** Operationally, an auto-generated sequential internal transaction reference assigned to sales where the customer declines a physical Sales Invoice (receipt).
+- **Puhunan:** Conceptually, a Filipino business term denoting capital or acquisition cost. Operationally, the unit purchase cost per kilogram of rice recorded for each incoming supplier delivery batch to compute FIFO Cost of Goods Sold.
+- **Role-Based Access Control (RBAC):** Conceptually, an access control mechanism restricting system permissions according to assigned user roles (Sandhu et al., 1996). Operationally, Supabase Row Level Security policies separating Employee/Staff, Manager, and Admin/Owner privileges in EJBL.
+- **Sales Invoice (SI):** Conceptually, a commercial receipt documenting the sale of goods. Operationally, a continuous receipt number starting from 1 corresponding to EJBL Bigasan's physical receipt booklet for sales issued with receipts.
+- **System Usability Scale (SUS):** Conceptually, a standardized ten-item Likert questionnaire developed by Brooke (1996) to measure perceived usability on a 0–100 scale. Operationally, the usability instrument administered to EJBL users during evaluation.
+- **Void/Cancel Audit Trail:** Operationally, EJBL's control mechanism that retains every Manager-voided or cancelled Log record—alongside user ID, timestamp, and reason—in a stored log visible to the Admin/Owner instead of permanently deleting financial records.
 ---
 
 # CHAPTER 2: REVIEW OF RELATED LITERATURE AND STUDIES
@@ -303,13 +308,13 @@ Finally, rigorous evaluation of an applied capstone information system requires 
 
 Based on the reviewed peer-reviewed studies and regulatory guidelines, four specific gaps remain insufficiently addressed in existing literature:
 
-**1. Fragmentation Between Retail Inventory Systems and Statutory Basic Bookkeeping. **Existing retail FIFO software studies (Fadillah & Sutopo, 2023; Nabila et al., 2024) and Philippine SME POS frameworks (Domingo et al., 2026) focus primarily on sales and stock movement without automatically posting daily transactions, restock COGS entries, owner capital contributions, and personal withdrawals into the four BIR-aligned books of accounts (General Ledger, Cash Receipts Journal, Cash Disbursements Journal, and General Journal). Conversely, MSME bookkeeping studies (Cadiao, 2025; Rustendy et al., 2024) examine bookkeeping adoption and compliance but do not integrate batch-level FIFO stock costing. EJBL addresses this gap by linking daily sales/expense logging, FIFO inventory costing, and automated four-book ledger posting inside one workflow.
+**1. Fragmentation Between Retail Inventory Systems and Statutory Basic Bookkeeping.** Existing retail FIFO software studies (Fadillah & Sutopo, 2023; Nabila et al., 2024) and Philippine SME POS frameworks (Domingo et al., 2026) focus primarily on sales and stock movement without automatically posting daily transactions, restock COGS entries, owner capital contributions, and personal withdrawals into the four BIR-aligned books of accounts (General Ledger, Cash Receipts Journal, Cash Disbursements Journal, and General Journal). Conversely, MSME bookkeeping studies (Cadiao, 2025; Rustendy et al., 2024) examine bookkeeping adoption and compliance but do not integrate batch-level FIFO stock costing. EJBL addresses this gap by linking daily sales/expense logging, FIFO inventory costing, and automated four-book ledger posting inside one workflow.
 
-**2. Limited Software Tailoring to Philippine Neighborhood Rice Retail Mechanics. **Empirical assessments of Philippine rice and general retailers (Gibo et al., 2026; Gabriel, 2025) confirm persistent recordkeeping and stock-control gaps, yet general retail POS and FIFO systems rarely model neighborhood bigasan rules—specifically dual sack/kilogram units, tiered walk-in versus delivery sack pricing, continuous SI versus auto-generated NSI receipt series, delivery fees recorded as separate income, and B2B consignment deliveries where stock deducts immediately while cashbook income is recognized only upon full or partial collection. EJBL directly models these exact domain workflows.
+**2. Limited Software Tailoring to Philippine Neighborhood Rice Retail Mechanics.** Empirical assessments of Philippine rice and general retailers (Gibo et al., 2026; Gabriel, 2025) confirm persistent recordkeeping and stock-control gaps, yet general retail POS and FIFO systems rarely model neighborhood bigasan rules—specifically dual sack/kilogram units, tiered walk-in versus delivery sack pricing, continuous SI versus auto-generated NSI receipt series, delivery fees recorded as separate income, and B2B consignment deliveries where stock deducts immediately while cashbook income is recognized only upon full or partial collection. EJBL directly models these exact domain workflows.
 
-**3. Under-Specified Audit Retention for Cancellations in Micro-Enterprise Systems. **While internal control studies (Tindage et al., 2025; Fitria et al., 2024) and RBAC theory (Sandhu et al., 1996) emphasize access separation and financial traceability, small-business software implementations often allow managers to hard-delete erroneous records, risking broken FIFO balances and missing audit trails. EJBL addresses this gap by enforcing server-side RBAC alongside mandatory void/cancel retention so every cancelled record remains auditable by the business owner.
+**3. Under-Specified Audit Retention for Cancellations in Micro-Enterprise Systems.** While internal control studies (Tindage et al., 2025; Fitria et al., 2024) and RBAC theory (Sandhu et al., 1996) emphasize access separation and financial traceability, small-business software implementations often allow managers to hard-delete erroneous records, risking broken FIFO balances and missing audit trails. EJBL addresses this gap by enforcing server-side RBAC alongside mandatory void/cancel retention so every cancelled record remains auditable by the business owner.
 
-**4. Lack of Applied Integration Validated Locally for EJBL Bigasan. **None of the reviewed systems has been specifically engineered, deployed, and evaluated for EJBL Bigasan in San Isidro, Rodriguez, Rizal using a combined ISO/IEC 25010:2011, SUS, and external bookkeeper format verification protocol.
+**4. Lack of Applied Integration Validated Locally for EJBL Bigasan.** None of the reviewed systems has been specifically engineered, deployed, and evaluated for EJBL Bigasan in San Isidro, Rodriguez, Rizal using a combined ISO/IEC 25010:2011, SUS, and external bookkeeper format verification protocol.
 
 ## Synthesis of the Reviewed Literature and Studies
 
@@ -323,30 +328,30 @@ This chapter presents the research design, software development methodology, dat
 
 ## Research Design
 
-This study will employ a Descriptive-Developmental Research Design. The descriptive component systematically documents and analyzes EJBL Bigasan's existing multi-sheet Excel workflow, sales notebook practices, FIFO costing challenges, consignment handling, and manual four-book BIR transcription, and later describes the quantitative software quality (ISO/IEC 25010:2011) and usability (SUS) ratings gathered during evaluation. The developmental component governs the structured analysis, architectural design, database engineering, iterative mobile application development, and testing of the proposed EJBL system. This combined design directly supports all four Statement of the Problem questions by linking empirical problem diagnosis to software creation and standardized evaluation.
+This study will employ a Descriptive-Developmental Research Design. The descriptive component systematically documents and analyzes EJBL Bigasan's existing multi-sheet Excel workflow, sales notebook practices, FIFO costing challenges, consignment handling, and manual four-book BIR transcription, and later describes the quantitative software quality (ISO/IEC 25010:2011) and usability (SUS) ratings gathered during evaluation. The developmental component governs the structured analysis, architectural design, database engineering, iterative mobile application development, and testing of the proposed EJBL system. This combined design directly supports all five Statement of the Problem questions by linking empirical problem diagnosis to software creation and standardized evaluation.
 
 ## Software Development Methodology (SDLC)
 
-The proponents adopt the Agile (Iterative-Incremental / Scrum) Software Development Life Cycle methodology. Agile is selected over linear models such as Waterfall because EJBL Bigasan's requirements involve interdependent accounting logic—specifically FIFO batch costing, consignment partial payments, and the exact column formats of the four BIR books, which remain pending final confirmation from an external bookkeeper or accountant. Delivering functional increments across short, reviewable sprints allows the researchers to build and verify core operational modules early, demonstrate working screens to the store owner and external bookkeeper for timely feedback, and incorporate confirmed BIR formatting without disrupting completed modules. Table 2 outlines the planned four-sprint Agile cycle.
+The proponents adopt the Agile (Iterative-Incremental / Scrum) Software Development Life Cycle methodology. Agile is selected over linear models such as Waterfall because EJBL Bigasan's requirements involve interdependent accounting logic—specifically FIFO batch costing, consignment partial payments, and the exact column formats of the four BIR books, which remain pending final confirmation from an external bookkeeper or accountant. Delivering functional increments across short, reviewable sprints allows the researchers to build and verify core operational modules early, demonstrate working screens to the store owner and external bookkeeper for timely feedback, and incorporate confirmed BIR formatting without disrupting completed modules. Table 2 outlines the planned four-sprint Agile cycle, which follows a four-week planning and proposal phase (Weeks 1–4; see Table 10).
 
 *Table 2. Planned Agile Sprint Plan for EJBL System Development*
 
 | Sprint | Focus Modules & Core Activities | Planned Deliverables |
 | --- | --- | --- |
 | Sprint 1
-(Weeks 1–5) | Requirements validation, PostgreSQL relational schema design, Supabase Auth & RLS setup, Inventory & Rice Code/Price Guide module. | Approved database schema, RBAC policies (Staff/Manager/Admin), Inventory screen & linked Price Guide. |
+(Weeks 5–8) | Requirements validation, PostgreSQL relational schema design, Supabase Auth & RLS setup, Inventory & Rice Code/Price Guide module, FIFO batch stock receiving (puhunan per kg) with automatic Restock-to-COGS expense creation. | Approved database schema, RBAC policies (Staff/Manager/Admin), Inventory screen & linked Price Guide, FIFO stock receiving. |
 | Sprint 2
-(Weeks 6–10) | Log module (Log In sales with continuous SI from 1 & auto-generated NSI; Log Out expenses), automatic Log-to-Business Records population, Manager void/cancel audit trail. | Working Log module, auto-populated Cashbook & Expenses (Business Records), Void/Cancel Audit Log screen. |
+(Weeks 9–12) | Log module (Log In sales with continuous SI from 1 & auto-generated NSI and atomic FIFO stock deduction; Log Out expenses), automatic Log-to-Business Records population, Manager void/cancel audit trail with FIFO stock restoration. | Working Log module with verified FIFO valuation, auto-populated Cashbook & Expenses (Business Records), Void/Cancel Audit Log screen. |
 | Sprint 3
-(Weeks 11–15) | FIFO batch costing engine (atomic SQL RPC stock deduction), automatic Restock-to-COGS expense creation, B2B consignment delivery & partial/full payment collection logic. | Verified FIFO valuation, consignment ledger with status tracking (Unpaid/Partial/Paid), low-stock alerts. |
+(Weeks 13–16) | B2B consignment delivery & partial/full payment collection logic, low-stock ordering-point alerts. | Consignment ledger with status tracking (Unpaid/Partial/Paid), low-stock alerts. |
 | Sprint 4
-(Weeks 16–20) | 4 BIR Books (General Ledger, Cash Receipts Journal, Cash Disbursements Journal, General Journal) & Capital auto-posting, Owner manual edits, BIR PDF export, testing & evaluation. | Bookkeeper-reviewed BIR Books module with PDF export, completed QA tests, ISO/IEC 25010 & SUS evaluation data. |
+(Weeks 17–20) | 4 BIR Books (General Ledger, Cash Receipts Journal, Cash Disbursements Journal, General Journal) & Capital auto-posting, Owner manual edits, BIR PDF export, testing & evaluation. | Bookkeeper-reviewed BIR Books module with PDF export, completed QA tests, ISO/IEC 25010 & SUS evaluation data. |
 
 ## Sources of Data
 
-**Primary Sources: **Authorized operational records provided by EJBL Bigasan (specifically the five-sheet EJBL_BIGASAN.xlsx workbook covering SALES, CASHBOOK, INVENTORY, EXPENSES, and CAPITAL) and stakeholder consultations with the business owner; plus planned primary data to be collected through structured interviews, workflow observation, ISO/IEC 25010:2011 and SUS evaluation questionnaires, and external bookkeeper verification of the four BIR books. No survey responses or formal evaluation scores have been collected yet.
+**Primary Sources:** Authorized operational records provided by EJBL Bigasan (specifically the five-sheet EJBL_BIGASAN.xlsx workbook covering SALES, CASHBOOK, INVENTORY, EXPENSES, and CAPITAL) and stakeholder consultations with the business owner; plus planned primary data to be collected through structured interviews, workflow observation, ISO/IEC 25010:2011 and SUS evaluation questionnaires, and external bookkeeper verification of the four BIR books. No survey responses or formal evaluation scores have been collected yet.
 
-**Secondary Sources: **Verified peer-reviewed journal articles on Philippine rice retail practices, FIFO inventory systems, MSME bookkeeping, RBAC internal controls, and usability evaluation; official Bureau of Internal Revenue issuances (RMC No. 3-2023 and RMC No. 65-2025); the ISO/IEC 25010:2011 software quality standard; and official technical documentation for Flutter, Dart, and Supabase.
+**Secondary Sources:** Verified peer-reviewed journal articles on Philippine rice retail practices, FIFO inventory systems, MSME bookkeeping, RBAC internal controls, and usability evaluation; official Bureau of Internal Revenue issuances (RMC No. 3-2023 and RMC No. 65-2025); the ISO/IEC 25010:2011 software quality standard; and official technical documentation for Flutter, Dart, and Supabase.
 
 ## Data Generation Procedure
 
@@ -379,16 +384,16 @@ The study is conducted at EJBL Bigasan, located at Blk 9 Lot 1, Phase 5E, Verdan
 
 Three planned research instruments will be used during system evaluation (final copies to be attached in Appendix B upon adviser approval):
 
-- **ISO/IEC 25010:2011 Software Product Quality Questionnaire: **A structured five-point Likert scale instrument assessing all eight standard product quality characteristics (Functional Suitability, Performance Efficiency, Compatibility, Usability, Reliability, Security, Maintainability, and Portability), administered to the IT expert evaluator and applicable user-facing items to internal store personnel.
-- **System Usability Scale (SUS): **The standardized ten-item five-point Likert questionnaire developed by Brooke (1996) alternating positively and negatively worded items to measure perceived usability on a 0–100 composite scale without altering the instrument's validated wording or scoring rules.
-- **BIR Books Format Verification Checklist: **A structured expert review form administered to the external bookkeeper/accountant to verify whether EJBL's auto-populated General Ledger, Cash Receipts Journal, Cash Disbursements Journal, General Journal, and exported PDFs conform to standard BIR manual/loose-leaf bookkeeping column structures.
+- **ISO/IEC 25010:2011 Software Product Quality Questionnaire:** A structured five-point Likert scale instrument assessing all eight standard product quality characteristics (Functional Suitability, Performance Efficiency, Compatibility, Usability, Reliability, Security, Maintainability, and Portability), administered to the IT expert evaluator and applicable user-facing items to internal store personnel.
+- **System Usability Scale (SUS):** The standardized ten-item five-point Likert questionnaire developed by Brooke (1996) alternating positively and negatively worded items to measure perceived usability on a 0–100 composite scale without altering the instrument's validated wording or scoring rules.
+- **BIR Books Format Verification Checklist:** A structured expert review form administered to the external bookkeeper/accountant to verify whether EJBL's auto-populated General Ledger, Cash Receipts Journal, Cash Disbursements Journal, General Journal, and exported PDFs conform to standard BIR manual/loose-leaf bookkeeping column structures.
 ## Statistical Treatment of Research
 
 Because the planned evaluation involves a small purposive respondent group tailored to a single micro-enterprise, descriptive statistics will be used to analyze collected evaluation data:
 
-- **Frequency and Percentage: **Used to summarize respondent profiles and categorical checklist verification outcomes (Formula: P = (f / N) × 100, where f is frequency and N is total respondents).
-- **Weighted Mean: **Used to compute average ratings per ISO/IEC 25010:2011 quality characteristic (Formula: WM = Σ(w × f) / N, where w is scale weight 1 to 5, f is frequency per rating, and N is total respondents). Table 4 presents the planned verbal interpretation scale.
-- **System Usability Scale (SUS) Scoring Formula: **Following Brooke (1996), for each respondent: subtract 1 from the raw score of odd-numbered items (1, 3, 5, 7, 9), subtract the raw score from 5 for even-numbered items (2, 4, 6, 8, 10), sum all ten adjusted values, and multiply by 2.5 to obtain an individual score from 0 to 100. Mean SUS scores will be interpreted using the Bangor et al. (2009) adjective scale shown in Table 5.
+- **Frequency and Percentage:** Used to summarize respondent profiles and categorical checklist verification outcomes (Formula: P = (f / N) × 100, where f is frequency and N is total respondents).
+- **Weighted Mean:** Used to compute average ratings per ISO/IEC 25010:2011 quality characteristic (Formula: WM = Σ(w × f) / N, where w is scale weight 1 to 5, f is frequency per rating, and N is total respondents). Table 4 presents the planned verbal interpretation scale.
+- **System Usability Scale (SUS) Scoring Formula:** Following Brooke (1996), for each respondent: subtract 1 from the raw score of odd-numbered items (1, 3, 5, 7, 9), subtract the raw score from 5 for even-numbered items (2, 4, 6, 8, 10), sum all ten adjusted values, and multiply by 2.5 to obtain an individual score from 0 to 100. Mean SUS scores will be interpreted using the Bangor et al. (2009) adjective scale shown in Table 5.
 *Table 4. Five-Point Likert Scale Verbal Interpretation for ISO/IEC 25010 Evaluation*
 
 | Scale Weight | Mean Range | Verbal Interpretation |
@@ -403,19 +408,28 @@ Because the planned evaluation involves a small purposive respondent group tailo
 
 | SUS Score Range | Adjective Rating | Acceptability Interpretation |
 | --- | --- | --- |
-| 85.0 – 100.0 | Best Imaginable / Excellent | Acceptable |
-| 71.4 – 84.9 | Good to Excellent | Acceptable |
-| 50.9 – 71.3 | OK / Marginal | Marginal |
-| 0.0 – 50.8 | Poor to Worst Imaginable | Not Acceptable |
+| 90.9 – 100.0 | Best Imaginable | Acceptable |
+| 85.5 – 90.8 | Excellent | Acceptable |
+| 71.4 – 85.4 | Good | Acceptable |
+| 50.9 – 71.3 | OK | Marginal |
+| 35.7 – 50.8 | Poor | Not Acceptable |
+| 20.3 – 35.6 | Awful | Not Acceptable |
+| 0.0 – 20.2 | Worst Imaginable | Not Acceptable |
+
+*Note.* Each lower bound is the mean SUS score Bangor et al. (2009) reported for that adjective. The acceptability labels approximate the acceptability ranges in the same study (below about 50 not acceptable, about 50–70 marginal, above about 70 acceptable).
 
 ## Proposed System Architecture / Design Layout
 
-The proposed EJBL system follows a two-tier cloud-backed mobile architecture designed strictly for online internal operation (Figure 2 diagram to be inserted after schema finalization):
+The proposed EJBL system follows a two-tier cloud-backed mobile architecture designed strictly for online internal operation, as shown in Figure 2:
 
-- **Presentation / Mobile Client Layer: **Cross-platform client application built using Flutter and Dart targeting Android and Web (Progressive Web App / PWA), implementing role-aware navigation (go_router) and state management (flutter_riverpod) across Log, Business Records, Inventory, Void Audit Log, Capital, and BIR Books, plus on-device PDF generation (pdf and printing packages) for the four BIR books.
-- **Authentication and Authorization Layer: **Supabase Auth manages email/password login and JSON Web Token (JWT) sessions; PostgreSQL Row Level Security (RLS) enforces role permissions server-side for Employee/Staff, Manager, and Admin/Owner so authorization never relies solely on hidden UI controls.
-- **Database and Business Logic Layer: **Supabase managed PostgreSQL database storing relational tables for products, FIFO stock batches, sales invoices (SI/NSI), line items, split payments, consignment contracts, expenses, capital entries, void audit logs, and BIR ledger entries. Critical multi-table operations—specifically FIFO batch deduction, automatic Log-to-Business Records creation, Restock-to-COGS linkage, and BIR ledger posting—will execute inside atomic PostgreSQL RPC transactions so related updates succeed or fail together.
-- **Network and Security Layer: **All client-to-Supabase requests communicate over HTTPS/TLS. Only the public Supabase anon key is bundled in the mobile client; privileged rules live strictly inside PostgreSQL RLS policies and security-definer RPC functions.
+- **Presentation / Mobile Client Layer:** Cross-platform client application built using Flutter and Dart targeting Android and Web (Progressive Web App / PWA), implementing role-aware navigation (go_router) and state management (flutter_riverpod) across Log, Business Records, Inventory, Void Audit Log, Capital, and BIR Books, plus on-device PDF generation (pdf and printing packages) for the four BIR books.
+- **Authentication and Authorization Layer:** Supabase Auth manages email/password login and JSON Web Token (JWT) sessions; PostgreSQL Row Level Security (RLS) enforces role permissions server-side for Employee/Staff, Manager, and Admin/Owner so authorization never relies solely on hidden UI controls.
+- **Database and Business Logic Layer:** Supabase managed PostgreSQL database storing relational tables for products, FIFO stock batches, sales invoices (SI/NSI), line items, split payments, consignment contracts, expenses, capital entries, void audit logs, and BIR ledger entries. Critical multi-table operations—specifically FIFO batch deduction, automatic Log-to-Business Records creation, Restock-to-COGS linkage, and BIR ledger posting—will execute inside atomic PostgreSQL RPC transactions so related updates succeed or fail together.
+- **Network and Security Layer:** All client-to-Supabase requests communicate over HTTPS/TLS. Only the public Supabase anon key is bundled in the mobile client; privileged rules live strictly inside PostgreSQL RLS policies and security-definer RPC functions.
+![Figure 2. Proposed System Architecture of EJBL (Flutter/Dart & Supabase)](diagrams/fig2_system_architecture.png)
+
+*Figure 2. Proposed System Architecture of EJBL (Flutter/Dart & Supabase)*
+
 *Table 6. Proposed Software and Hardware Requirements for EJBL*
 
 | Component | Development Specification | Deployment / User Specification |
@@ -427,36 +441,55 @@ The proposed EJBL system follows a two-tier cloud-backed mobile architecture des
 
 ## System Diagrams and Logical Models
 
-All technical diagrams share consistent internal-only boundaries (three internal actors: Employee/Staff, Manager, Admin/Owner; no external customer, supplier, or CPA logins). Final rendered diagrams will be inserted once the Supabase schema is locked in Sprint 1.
+All technical diagrams share consistent internal-only boundaries (three internal actors: Employee/Staff, Manager, Admin/Owner; no external customer, supplier, or CPA logins). Figures 3 to 6 present these diagrams.
 
-### Context Diagram and System Decomposition (Figure 3 — Placeholder)
+### Context Diagram and System Decomposition (Figure 3)
+
+![Figure 3. Internal-Only Context Diagram and System Decomposition](diagrams/fig3_context_diagram.png)
+
+*Figure 3. Internal-Only Context Diagram and System Decomposition*
 
 The Context Diagram places the EJBL System at the center interacting exclusively with three internal entities: (1) Employee/Staff sends daily sales/expense Log entries and queries Inventory; (2) Manager sends Log edits, void/cancel requests, price overrides, and Inventory restocks while viewing Business Records; and (3) Admin/Owner manages users, Business Records, Capital, Void Audit review, manual BIR Book entries, and receives exported BIR Book PDFs. Suppliers and B2B consignment clients appear solely as internal data records, while the external bookkeeper/CPA reviews exported PDFs outside the system boundary.
 
-### Data Flow Diagrams: Levels 0, 1, and 2 (Figure 4 — Placeholder)
+### Data Flow Diagrams: Levels 0, 1, and 2 (Figure 4)
 
-- **DFD Level 0: **Decomposes EJBL into five core processes—(1.0) Authentication & Role Verification, (2.0) Daily Log Encoding & Auto-Posting, (3.0) FIFO Inventory & Consignment Management, (4.0) Business Records & Void Audit Tracking, and (5.0) BIR Books Posting & PDF Export—connected to unified PostgreSQL data stores.
-- **DFD Level 1: **Details sub-processes within Log In/Out (SI continuous numbering from 1, NSI auto-generation, tiered price lookup, split payment recording), Inventory (receiving stock with puhunan/kg auto-creating COGS expense), and Consignment (immediate stock deduction vs. payment-triggered cashbook posting).
-- **DFD Level 2 (FIFO Stock Deduction & BIR Ledger Posting): **Traces the atomic transaction path: verifying available batch quantities ordered by oldest intake date, splitting deductions across batches when a sale exceeds the oldest batch, computing exact batch COGS, recording Cashbook/Consignment balances, and posting balanced debit/credit entries to the General Ledger and Journals.
-### Entity Relationship Diagram (ERD) — Proposed Core Schema (Figure 5 — Placeholder)
+![Figure 4. Data Flow Diagrams — Levels 0, 1, and 2](diagrams/fig4_dfd_levels_0_1_2.png)
 
-Table 7 summarizes the proposed normalized PostgreSQL entities that will be finalized into the rendered ERD and Supabase SQL migrations.
+*Figure 4. Data Flow Diagrams — Levels 0, 1, and 2*
+
+- **DFD Level 0:** Decomposes EJBL into five core processes—(1.0) Authentication & Role Verification, (2.0) Daily Log Encoding & Auto-Posting, (3.0) FIFO Inventory & Consignment Management, (4.0) Business Records & Void Audit Tracking, and (5.0) BIR Books Posting & PDF Export—connected to unified PostgreSQL data stores.
+- **DFD Level 1:** Details sub-processes within Log In/Out (SI continuous numbering from 1, NSI auto-generation, tiered price lookup, split payment recording), Inventory (receiving stock with puhunan/kg auto-creating COGS expense), and Consignment (immediate stock deduction vs. payment-triggered cashbook posting).
+- **DFD Level 2 (FIFO Stock Deduction & BIR Ledger Posting):** Traces the atomic transaction path: verifying available batch quantities ordered by oldest intake date, splitting deductions across batches when a sale exceeds the oldest batch, computing exact batch COGS, recording Cashbook/Consignment balances, and posting balanced debit/credit entries to the General Ledger and Journals.
+### Entity Relationship Diagram (ERD) — Proposed Core Schema (Figure 5)
+
+![Figure 5. Entity Relationship Diagram (ERD) of the EJBL Database](diagrams/fig5_erd_database_schema.png)
+
+*Figure 5. Entity Relationship Diagram (ERD) of the EJBL Database*
+
+Table 7 summarizes the 14 normalized PostgreSQL tables of the proposed schema shown in Figure 5.
 
 *Table 7. Proposed Core Database Entities and Relationships (ERD Summary)*
 
 | Entity / Table | Key Attributes | Primary Relationships |
 | --- | --- | --- |
-| users / profiles | id (PK, UUID), full_name, role (staff/manager/admin), is_active | 1:N to sales, expenses, stock_batches, void_audit_logs, bir_entries |
-| rice_varieties | id (PK), code (unique, e.g., CP, MC), name, wholesale_sack_price, retail_sack_price, retail_kg_price, ordering_point_kg | 1:N to stock_batches, sale_items |
-| stock_batches | id (PK), rice_variety_id (FK), supplier_id (FK), received_date, initial_kg, remaining_kg, unit_cost_per_kg (puhunan), expense_id (FK) | N:1 to rice_varieties & suppliers; 1:1 link to auto-created COGS expense |
-| suppliers & consignment_clients | id (PK), name, contact_info, payment_terms (for B2B consignment) | Internal reference tables only; 1:N to stock_batches / consignment_contracts |
-| sales & sale_items | id (PK), invoice_type (SI/NSI), invoice_no, sale_date, fulfillment_type (pickup/delivery), delivery_fee, total_amount, status (active/voided), created_by (FK) | 1:N sales to sale_items; linked to FIFO batch deductions & cashbook |
-| sale_payments | id (PK), sale_id (FK), method (cash/gcash/bank), amount, reference_no, paid_at | Supports cash, online, split payments, & partial/full consignment collections |
-| expenses | id (PK), expense_date, invoice_no, category (OPEX/COGS/PERMIT/DRAW), description, payment_method, amount, status, created_by (FK) | Auto-linked from stock_batches (COGS) & feeds Business Records + CDJ |
+| profiles | id (PK, UUID linked to auth.users), full_name, role (staff/manager/admin), is_active | 1:N to sales, sale_payments, expenses, stock_batches, void_audit_logs, bir_ledger_entries |
+| rice_varieties | id (PK), code (unique, e.g., CP, MC), name, sack_weight_kg, wholesale_sack_price, retail_sack_price, wholesale_kg_price, retail_kg_price, ordering_point_kg, is_active | 1:N to stock_batches, sale_items |
+| stock_batches | id (PK), rice_variety_id (FK), supplier_id (FK), received_date, initial_kg, remaining_kg, unit_cost_per_kg (puhunan), is_opening_balance, expense_id (FK, unique) | N:1 to rice_varieties & suppliers; 1:1 to auto-created COGS expense; 1:N to sale_fifo_allocations |
+| suppliers & consignment_clients | suppliers: id (PK), name, contact_info; consignment_clients: id (PK), business_name (unique), contact_info, payment_schedule | Internal reference tables only; suppliers 1:N to stock_batches; consignment_clients 1:N to sales |
+| sales & sale_items | sales: id (PK), sale_date, invoice_type (SI/NSI), invoice_no, fulfillment_type (pickup/delivery), delivery_fee, rice_subtotal, total_amount, is_consignment, consignment_client_id (FK), payment_status, amount_paid, status (active/voided), created_by (FK); sale_items: id (PK), sale_id (FK), rice_variety_id (FK), qty_input, unit (SACK/KG), qty_kg, guide_price_per_kg, applied_price_per_kg, price_overridden, line_total, total_fifo_cogs | 1:N sales to sale_items and sale_payments; N:1 sales to consignment_clients |
+| sale_fifo_allocations | id (PK), sale_item_id (FK), stock_batch_id (FK), deducted_kg, unit_cost_per_kg, cost_total | Exact FIFO batch deductions per sale item; used for COGS and void restoration |
+| sale_payments | id (PK), sale_id (FK), payment_date, method (cash/gcash/bank_transfer), amount, reference_no, status, recorded_by (FK) | N:1 to sales; supports cash, online, split, and partial/full consignment collections |
+| expenses | id (PK), expense_date, invoice_no, category (e.g., COGS, OPEX_FUEL, PERMIT, EQUIPMENT, PERSONAL_WITHDRAWAL), description, payment_method, reference_no, amount, status, created_by (FK) | 1:1 from stock_batches (COGS); 1:1 to capital_entries (withdrawals); feeds Business Records & CDJ |
+| daily_cash_reconciliations | id (PK), recon_date (unique), expected_cash, counted_cash_box, expected_online, counted_online, variance (sobra/short), recorded_by (FK) | Daily cash box and GCash check in Business Records |
+| capital_entries | id (PK), entry_date, reference_no, entry_type (opening_capital/owner_contribution/owner_withdrawal), payment_method, amount, linked_expense_id (FK), status | Owner capital section; withdrawals linked 1:1 to expenses |
 | void_audit_logs | id (PK), record_type, record_id, original_snapshot (JSONB), reason, voided_by (FK), voided_at | Immutable audit log visible to Admin/Owner for every Manager void/cancel |
-| capital_entries & bir_ledger_entries | id (PK), book_type (GL/CRJ/CDJ/GJ), entry_date, account_title, debit, credit, source_ref, is_manual_entry, edited_by (FK) | Auto-posted from sales, payments, expenses, & capital; editable by Admin |
+| bir_ledger_entries | id (PK), book_type (GL/CRJ/CDJ/GJ), entry_date, reference_no, particulars, account_code, account_title, debit, credit, source_type, source_id, is_manual, is_edited, updated_by (FK) | Auto-posted from SI sales and collections, expenses, and void reversals; manual entries and edits by Admin |
 
-### Use Case Diagram, UML Models, and System Workflow (Figure 6 — Placeholder)
+### Use Case Diagram, UML Models, and System Workflow (Figure 6)
+
+![Figure 6. Use Case Diagram and System Flowchart](diagrams/fig6_use_case_and_workflow.png)
+
+*Figure 6. Use Case Diagram and System Flowchart*
 
 Table 8 defines the exact role-to-use-case matrix governing the Use Case Diagram, UML Activity/Class diagrams, and System Flowchart.
 
@@ -498,10 +531,10 @@ Expected operational benefits include eliminating duplicate encoding across five
 
 This study adheres to research ethics standards and the Philippine Data Privacy Act of 2012 (Republic Act No. 10173). Specifically, the researchers will observe the following safeguards (exact PUP University Research Ethics Center requirements—referenced in the sample template as 'UREC 10 Ethics CIA'—remain pending adviser verification prior to formal ethics filing; no ethics approval has been obtained yet):
 
-- **Informed Consent and Voluntary Participation: **Written informed consent will be obtained from the business owner, store personnel, and external IT and bookkeeping evaluators before interviews, observations, or surveys; participation is strictly voluntary with the right to withdraw without penalty.
-- **Confidentiality and Financial Data Protection: **EJBL Bigasan's actual sales totals, supplier prices, consignment client balances, and financial records will be anonymized or aggregated in academic reporting where sensitive, and stored exclusively inside secured Supabase PostgreSQL databases protected by HTTPS and Row Level Security.
-- **Credential Security and Data Minimization: **No real production passwords, private keys, or personal identification numbers will appear in source code, screenshots, or capstone appendices.
-- **Research Integrity: **All operational records, software test outcomes, evaluation scores, and academic citations will be reported truthfully without fabrication or selective alteration.
+- **Informed Consent and Voluntary Participation:** Written informed consent will be obtained from the business owner, store personnel, and external IT and bookkeeping evaluators before interviews, observations, or surveys; participation is strictly voluntary with the right to withdraw without penalty.
+- **Confidentiality and Financial Data Protection:** EJBL Bigasan's actual sales totals, supplier prices, consignment client balances, and financial records will be anonymized or aggregated in academic reporting where sensitive, and stored exclusively inside secured Supabase PostgreSQL databases protected by HTTPS and Row Level Security.
+- **Credential Security and Data Minimization:** No real production passwords, private keys, or personal identification numbers will appear in source code, screenshots, or capstone appendices.
+- **Research Integrity:** All operational records, software test outcomes, evaluation scores, and academic citations will be reported truthfully without fabrication or selective alteration.
 ## Gantt Chart
 
 Table 10 presents the planned twenty-week (five-month) Agile development and research schedule. Dates and milestones are planned estimates subject to PUP adviser approval.
@@ -511,10 +544,10 @@ Table 10 presents the planned twenty-week (five-month) Agile development and res
 | Phase / Agile Sprint | Activities | Weeks 1–4 | Weeks 5–8 | Weeks 9–12 | Weeks 13–16 | Weeks 17–20 |
 | --- | --- | --- | --- | --- | --- | --- |
 | Planning & Proposal | Problem validation, Excel audit, Chapters 1–3 drafting & approval | XXXX |  |  |  |  |
-| Sprint 1: Core & Inventory | Supabase schema, Auth/RLS, Inventory & Rice Price Guide |  | XXXX |  |  |  |
-| Sprint 2: Log & Records | Log In/Out (SI/NSI), Auto Business Records, Void Audit Log |  |  | XXXX |  |  |
-| Sprint 3: FIFO & Consignment | Atomic FIFO deduction, Restock-to-COGS, Consignment tracking |  |  |  | XXXX |  |
-| Sprint 4: BIR Books & QA | 4 BIR Books + Capital, Owner edits, PDF export, QA & Testing |  |  |  | XX | XX |
+| Sprint 1: Core, Inventory & FIFO Receiving | Supabase schema, Auth/RLS, Inventory & Rice Price Guide, FIFO receiving & Restock-to-COGS |  | XXXX |  |  |  |
+| Sprint 2: Log & Records | Log In/Out (SI/NSI) with atomic FIFO deduction, Auto Business Records, Void Audit Log |  |  | XXXX |  |  |
+| Sprint 3: Consignment & Alerts | B2B consignment delivery & collections, low-stock alerts |  |  |  | XXXX |  |
+| Sprint 4: BIR Books & QA | 4 BIR Books + Capital, Owner edits, PDF export, QA & Testing |  |  |  |  | XXXX |
 | Evaluation & Final Paper | ISO/IEC 25010, SUS, Bookkeeper validation, Chapters 4–5 & Defense |  |  |  |  | XXXX |
 
 ---

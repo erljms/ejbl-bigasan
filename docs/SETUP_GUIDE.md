@@ -39,9 +39,11 @@ Follow these steps once on your Windows machine. Git (`2.54.0`) and VS Code are 
    - **Name:** `ejbl-bigasan`
    - **Region:** **Southeast Asia (Singapore)** *(lowest latency for the Philippines)*
    - Save your database password safely in a password manager (never commit it to Git or paste it in chat).
-2. Open **SQL Editor → New Query**:
-   - Paste and run `supabase/migrations/001_initial_schema.sql`.
-   - Open a second query, paste and run `supabase/seed.sql`.
+2. Open **SQL Editor → New Query** and run each file **in this order** (one query per file):
+   1. `supabase/migrations/001_initial_schema.sql` (tables, RLS, RPCs)
+   2. `supabase/migrations/002_security_invoker_views.sql` (makes both views respect the caller's RLS; skipping it lets views bypass RLS)
+   3. `supabase/migrations/003_bir_si_only_posting.sql` (only `SI` sales auto-post to the BIR books; skipping it makes `NSI` sales post too)
+   4. `supabase/seed.sql` (23 rice varieties + 2 consignment clients)
 3. Create 3 test accounts in **Authentication → Users → Add User** (enable **Auto Confirm User**):
    - e.g. `admin@ejbl.local`, `manager@ejbl.local`, `staff@ejbl.local`
 4. Copy each user's UUID from **Authentication → Users** and insert their roles in **SQL Editor**:
@@ -55,12 +57,23 @@ Follow these steps once on your Windows machine. Git (`2.54.0`) and VS Code are 
    - **Project URL** (`SUPABASE_URL`)
    - **anon / publishable public key** (`SUPABASE_ANON_KEY`)
    - **NEVER** copy or put the `service_role` / secret key in the Flutter app.
+6. *(Optional)* Run `supabase/tests/001_verify_rpcs_and_rls.sql` in the SQL Editor. It runs inside a transaction and rolls back, so it leaves no test data.
+   - It needs migrations 001–003, the seed, and the 3 profiles above.
+   - It checks the RPC role guards, FIFO math, consignment flow and SI-only posting.
+   - **It does not test RLS policies:** the SQL Editor runs as the `postgres` role, which bypasses RLS. Check RLS by signing in to the app with each test account.
 
 ---
 
-## Step 3: Running the Flutter App (Once Scaffolded in `app/`)
+## Step 3: Running the Flutter App (`app/`)
 
-Pass Supabase config via `--dart-define` (never hardcode keys in Dart files):
+Recommended: copy `app/env.example.json` to `app/env.json` (gitignored), paste your URL and publishable key, then:
+
+```powershell
+cd app
+flutter run -d chrome --dart-define-from-file=env.json
+```
+
+Or pass the values directly via `--dart-define` (never hardcode keys in Dart files):
 
 ```powershell
 # Web (PWA) in Chrome

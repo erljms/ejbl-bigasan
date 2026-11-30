@@ -18,8 +18,8 @@ Do **not** recreate EJBL Bigasan's Excel sheets as horizontal-scrolling grids on
 | Role | Visible Primary Tabs | Special Badges / Guards |
 | :--- | :--- | :--- |
 | **Employee / Staff** | `Log` \| `Inventory` | Prices locked in Log In; no `Receive Stock`, no `Void`, no `Business Records`, no `BIR`. |
-| **Manager** | `Log` \| `Inventory` \| `Consignment` \| `Business Records` | Can override prices & void Log records (reason required); **View-Only banner** on Business Records; no `BIR`/`Capital`. |
-| **Admin / Owner** | `Home` \| `Log` \| `Inventory` \| `Business Records` \| `BIR & More` | Full control, Void Audit Log review, Capital, Manual BIR entries/edits, BIR PDF export. |
+| **Manager** | `Home` \| `Log` \| `Inventory` \| `Consignment` \| `Business Records` | Can override prices & void Log records (reason required); **View-Only banner** on Business Records; no `BIR`/`Capital`. |
+| **Admin / Owner** | `Home` \| `Log` \| `Inventory` \| `Business Records` \| `BIR & More` | Full control, including **Consignment** (inside `BIR & More` on phone to keep 5 bottom tabs; its own rail item on Web), Void Audit Log review, Capital, Manual BIR entries/edits, BIR PDF export. |
 
 ---
 
@@ -57,6 +57,7 @@ Do **not** recreate EJBL Bigasan's Excel sheets as horizontal-scrolling grids on
 - **Price Guide Sub-tab:** Read-only list for Staff; editable price fields & ordering points for Manager/Admin.
 
 ### Screen 5: Consignment *(Manager & Admin)*
+> **Open decision:** The backend currently lets **Staff** call `record_consignment_payment()`, but Staff have no Consignment tab. Choose one before Sprint 3: (a) add a `Collect Consignment Payment` action to Staff's Log screen, or (b) restrict the RPC to Manager/Admin.
 - **Client Cards** (`GA-RA-HE`, `CARIBBEAN GRILL`): Payment schedule (`Every Sunday`), Total Unpaid Balance, list of Unpaid/Partial invoices.
 - **`+ Collect Payment` Sheet (`record_consignment_payment()`):** Shows remaining balance, accepts partial or full amount, payment method + ref no., and confirms Cashbook & CRJ update immediately.
 

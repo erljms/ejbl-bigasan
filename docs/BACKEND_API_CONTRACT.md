@@ -28,7 +28,7 @@ Pass these via `--dart-define` (or a local gitignored launch config):
 | Call `record_expense()` (non-withdrawal categories) | ✅ | ✅ | ✅ |
 | Call `record_expense()` (`PERSONAL_WITHDRAWAL`) | ❌ | ❌ | ✅ |
 | Call `void_sale()` / `void_expense()` (reason required) | ❌ | ✅ | ✅ |
-| View `v_cashbook_entries`, `expenses`, `daily_cash_reconciliations` | Own only (`expenses`) / ❌ | ✅ *(View-Only)* | ✅ *(Full)* |
+| View `v_cashbook_entries`, `expenses`, `daily_cash_reconciliations` | ❌ *(intended; RLS currently leaks own `expenses` and own `v_cashbook_entries` rows, see Known Issues)* | ✅ *(View-Only)* | ✅ *(Full)* |
 | View `void_audit_logs` | ❌ | Own voids only | ✅ *(All voids)* |
 | Access `capital_entries` & `bir_ledger_entries` (4 BIR Books) | ❌ | ❌ | ✅ *(Full + PDF)* |
 
@@ -49,9 +49,9 @@ Auto-populated from active `sale_payments` joined with active `sales`:
 
 ### `void_audit_logs` (SELECT — Admin all, Manager own)
 Immutable log of every cancelled sale/expense:
-- `id`, `record_type` (`sale` | `expense`), `record_id`, `original_snapshot` (JSONB), `reason`, `voided_by`, `voided_at`
+- `id`, `record_type` (`sale` | `expense` written today; enum also reserves `payment` | `capital`, which have no void RPC yet), `record_id`, `original_snapshot` (JSONB), `reason`, `voided_by`, `voided_at`
 
-### `bir_ledger_entries` (SELECT / INSERT / UPDATE — Admin only)
+### `bir_ledger_entries` (Admin only — policy is `FOR ALL`, so it currently also allows DELETE; see Known Issues)
 - `id`, `book_type` (`GL` | `CRJ` | `CDJ` | `GJ`), `entry_date`, `reference_no`, `particulars`, `account_code`, `account_title`, `debit`, `credit`, `source_type`, `source_id`, `is_manual`, `is_edited`, `notes`
 
 ---
@@ -77,7 +77,7 @@ await client.rpc('receive_stock', params: {
 ```
 
 ### 2. `create_sale` *(Staff / Manager / Admin)*
-Assigns continuous `SI` (starting from 1) or auto-generated `NSI-001`, checks guide pricing (blocks `staff` price overrides), locks & deducts FIFO batches (`FOR UPDATE`), records split payments (updates Cashbook for both `SI` and `NSI`), and auto-posts `CRJ`/`GL` (or `GJ`/`GL` Accounts Receivable for consignment) **only when `p_invoice_type = 'SI'`**. (`NSI` totals remain tracked in Business Records for Owner/Bookkeeper review and optional summary posting.)
+Assigns continuous `SI` (starting from 1; note: a failed call still uses up a sequence number, see Known Issues) or auto-generated `NSI-001`, checks guide pricing (blocks `staff` price overrides), locks & deducts FIFO batches (`FOR UPDATE`), records split payments (updates Cashbook for both `SI` and `NSI`), and auto-posts `CRJ`/`GL` (or `GJ`/`GL` Accounts Receivable for consignment) **only when `p_invoice_type = 'SI'`**. (`NSI` totals remain tracked in Business Records for Owner/Bookkeeper review and optional summary posting.)
 ```dart
 await client.rpc('create_sale', params: {
   'p_sale_date': '2026-11-20',
@@ -155,3 +155,20 @@ await client.rpc('void_expense', params: {
 
 ## 5. Dart Service Wrapper
 Frontend screens should import `lib/services/ejbl_backend_service.dart` instead of writing raw Supabase queries directly inside widgets.
+
+**Write only through the 6 RPCs.** RLS currently also allows direct `INSERT` into `sales`, `sale_items`, `sale_payments` and `expenses`, and direct Manager `UPDATE`s. Those direct writes skip FIFO deduction, price checks, invoice numbering, the void audit log and BIR posting. Treat them as unsupported; they will be blocked in a future migration.
+
+---
+
+## 6. Known Issues (Nov 29, 2026 review)
+See `docs/architecture_and_schema.md` section 5 for the full list.
+
+Frontend-relevant points:
+- Inactive profiles currently pass RPC role checks. The UI should also refuse to open for `is_active = false`.
+- RLS-denied reads return **0 rows, not an error**. Hide tabs by role; don't rely on catching errors.
+- Not implemented yet (no RPC):
+  - opening capital and owner contributions;
+  - daily cash reconciliation;
+  - manual BIR entries and edits;
+  - editing Log records;
+  - voiding a stock batch or COGS expense.

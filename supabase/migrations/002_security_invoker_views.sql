@@ -1,6 +1,6 @@
 -- =============================================================================
 -- Migration 002: Enforce caller RLS on Views (PostgreSQL 15+ security_invoker)
--- Status: Proposed migration (run in Supabase SQL Editor after 001)
+-- Status: Applied (run in Supabase SQL Editor after 001, before 003)
 -- =============================================================================
 
 -- By default, PostgreSQL views execute with the view owner's privileges

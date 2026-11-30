@@ -2,7 +2,7 @@
 
 Prepared for **Earl James Benagua**, Diploma in Information Technology (DIT), Polytechnic University of the Philippines (PUP).  
 **Project:** EJBL System for EJBL Bigasan  
-**Last Updated:** November 20, 2026
+**Last Updated:** November 29, 2026
 
 > **Evidence Notice:** Project facts below are user-provided context, not proof that a feature is built, tested, deployed, or that a research activity has occurred. Content from `CAPSTONE_SAMPLE_TEMPLATE.docx` is a structural reference only and must never be copied as EJBL content.
 
@@ -60,9 +60,10 @@ Prepared for **Earl James Benagua**, Diploma in Information Technology (DIT), Po
 ### 1.5 Current Progress & Open Items (as of Nov 21, 2026)
 - **Completed & Verified:**
   - Google Doc ([Chapter 1 - 3](https://docs.google.com/document/d/1Ptd4YiOiBRoI6srmeEL2dCtCqCMRYH0pQFiem5eJqTw/edit?tab=t.0) + [Project Proposal](https://docs.google.com/document/d/1Ptd4YiOiBRoI6srmeEL2dCtCqCMRYH0pQFiem5eJqTw/edit?tab=t.dsxlc5gmf836)) updated and synced to **Flutter & Dart (Android & Web PWA, online-only)**, **SI-only BIR auto-posting**, 19 real verified RRLs, borderless 3-column PUP TOC, and **all 6 Chapter 3 figures embedded** (`Figures 1–6`).
-  - Supabase backend live & verified: `001_initial_schema.sql`, `002_security_invoker_views.sql`, `003_bir_si_only_posting.sql`, `seed.sql` (23 rice varieties + 2 consignment clients), 3 test roles (`admin`, `manager`, `staff`), and **6/6 live RPC & RLS checks passed** via rollback test `supabase/tests/001_verify_rpcs_and_rls.sql`.
+  - Supabase backend live & verified: `001_initial_schema.sql`, `002_security_invoker_views.sql`, `003_bir_si_only_posting.sql`, `seed.sql` (23 rice varieties + 2 consignment clients), 3 test roles (`admin`, `manager`, `staff`), and **6/6 live RPC checks passed** via rollback test `supabase/tests/001_verify_rpcs_and_rls.sql`. That test runs as `postgres`, so it does **not** verify RLS table policies. The Nov 29 review found open security and accounting defects; see `docs/architecture_and_schema.md` section 5.
   - Flutter 3.50.1 app scaffolded in `app/` (`android` + `web` PWA) with `EjblBackendService`, `flutter analyze` (0 issues), `flutter test` (3/3 passed), live Chrome login verified, and team handoff files ready (`docs/BACKEND_API_CONTRACT.md`, `docs/UI_UX_USER_FLOW.md`, `docs/diagrams/ui_ux_screen_flow.png`).
 - **Next Up / Open Items:**
+  - Fix the Nov 29 review defects (inactive-user role bypass, direct-table-write RLS gaps, SI sequence gaps and booklet start number, void reversal accounts) in migration `004`.
   - Push workspace to GitHub (keeping `app/env.json` ignored) for frontend & UI/UX teammates.
   - Exact BIR column formats from the bookkeeper/accountant for the 4 BIR Books (pending).
   - Confirmation from PUP adviser (**Jonnalyn B. Apsay**) on `UREC 10 Ethics CIA` and final evaluator counts.
