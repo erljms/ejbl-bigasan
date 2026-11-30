@@ -6,6 +6,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/currency_formatter.dart';
+import '../../core/utils/input_validator.dart';
 import '../../models/bir_entry_model.dart';
 import '../../providers/app_providers.dart';
 import '../../widgets/app_header.dart';
@@ -325,16 +326,33 @@ class _BirBooksScreenState extends ConsumerState<BirBooksScreen> {
                     child: const Text('Cancel')),
                 ElevatedButton(
                   onPressed: () async {
-                    final amt = double.tryParse(amountController.text) ?? 0.0;
-                    if (amt <= 0) return;
+                    final amtErr = InputValidator.validatePositiveNumber(
+                      amountController.text,
+                      fieldName: 'Amount',
+                    );
+                    final descErr = InputValidator.validateText(
+                      descController.text,
+                      fieldName: 'Description',
+                      required: true,
+                      minLength: 3,
+                    );
+                    final validationError = amtErr ?? descErr;
+                    if (validationError != null) {
+                      ScaffoldMessenger.of(this.context).showSnackBar(
+                        SnackBar(
+                          content: Text(validationError),
+                          backgroundColor: AppColors.dangerText,
+                        ),
+                      );
+                      return;
+                    }
+                    final amt = double.parse(amountController.text.trim());
                     Navigator.pop(ctx);
                     try {
                       await ref.read(ejblRepoProvider).addCapitalEntry(
                             entryType: type,
                             amount: amt,
-                            description: descController.text.trim().isNotEmpty
-                                ? descController.text
-                                : 'Capital entry',
+                            description: descController.text.trim(),
                           );
                       ref.read(appDataNotifierProvider.notifier).refresh();
                     } catch (e) {

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/currency_formatter.dart';
+import '../../core/utils/input_validator.dart';
 import '../../models/user_profile.dart';
 import '../../models/rice_variety.dart';
 import '../../models/sale_model.dart';
@@ -108,15 +109,70 @@ class _DailyLogScreenState extends ConsumerState<DailyLogScreen> {
       orElse: () => varieties.first,
     );
 
-    final qty = double.tryParse(_qtyController.text) ?? 0.0;
-    if (qty <= 0) {
+    final qtyErr = InputValidator.validatePositiveNumber(
+      _qtyController.text,
+      fieldName: 'Quantity',
+    );
+    final deliveryErr = _fulfillmentType == 'delivery'
+        ? InputValidator.validateNonNegativeNumber(
+            _deliveryFeeController.text,
+            fieldName: 'Delivery fee',
+            required: false,
+          )
+        : null;
+    final overrideErr = _isPriceOverridden
+        ? InputValidator.validatePositiveNumber(
+            _overriddenPriceController.text,
+            fieldName: 'Overridden price',
+          )
+        : null;
+    final consigneeNameErr =
+        (_isConsignment && _selectedConsignmentClientId == '__OTHER__')
+            ? InputValidator.validateName(
+                _newConsigneeNameController.text,
+                fieldName: 'Client / business name',
+              )
+            : null;
+    final consigneePhoneErr =
+        (_isConsignment && _selectedConsignmentClientId == '__OTHER__')
+            ? InputValidator.validatePhone(
+                _newConsigneePhoneController.text,
+                required: false,
+              )
+            : null;
+    final otherPaymentErr = _paymentMethod == 'others'
+        ? InputValidator.validateText(
+            _otherPaymentSpecifyController.text,
+            fieldName: 'Payment details',
+            required: false,
+          )
+        : null;
+    final refErr = InputValidator.validateCode(
+      _refNoController.text,
+      fieldName: 'Reference number',
+      required: false,
+    );
+
+    final saleValidationErr = qtyErr ??
+        deliveryErr ??
+        overrideErr ??
+        consigneeNameErr ??
+        consigneePhoneErr ??
+        otherPaymentErr ??
+        refErr;
+    if (saleValidationErr != null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter a valid quantity.')),
+        SnackBar(
+          content: Text(saleValidationErr),
+          backgroundColor: AppColors.dangerText,
+        ),
       );
       return;
     }
+
+    final qty = double.parse(_qtyController.text.trim());
     final deliveryFee = _fulfillmentType == 'delivery'
-        ? (double.tryParse(_deliveryFeeController.text) ?? 0.0)
+        ? (double.tryParse(_deliveryFeeController.text.trim()) ?? 0.0)
         : 0.0;
     final unitPrice = _getCurrentUnitPrice(rice);
 
@@ -205,21 +261,42 @@ class _DailyLogScreenState extends ConsumerState<DailyLogScreen> {
   }
 
   Future<void> _handleSaveExpense() async {
-    final amount = double.tryParse(_expenseAmountController.text) ?? 0.0;
-    if (amount <= 0) {
+    final validationErr = InputValidator.validatePositiveNumber(
+          _expenseAmountController.text,
+          fieldName: 'Expense amount',
+        ) ??
+        InputValidator.validateText(
+          _expenseDescController.text,
+          fieldName: 'Expense description',
+          required: true,
+          minLength: 3,
+        ) ??
+        InputValidator.validateText(
+          _expenseOtherSpecifyController.text,
+          fieldName: 'Other details',
+          required: false,
+        ) ??
+        InputValidator.validateCode(
+          _expenseInvoiceController.text,
+          fieldName: 'Invoice / OR number',
+          required: false,
+        );
+    if (validationErr != null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter a valid expense amount.')),
+        SnackBar(
+          content: Text(validationErr),
+          backgroundColor: AppColors.dangerText,
+        ),
       );
       return;
     }
+    final amount = double.parse(_expenseAmountController.text.trim());
 
     final repo = ref.read(ejblRepoProvider);
     try {
       await repo.createExpense(
         category: _expenseCategory,
-        description: _expenseDescController.text.isNotEmpty
-            ? _expenseDescController.text
-            : '$_expenseCategory expense',
+        description: _expenseDescController.text.trim(),
         paymentMethod: _expensePaymentMethod,
         amount: amount,
       );
@@ -290,10 +367,18 @@ class _DailyLogScreenState extends ConsumerState<DailyLogScreen> {
                 minimumSize: const Size(100, 42),
               ),
               onPressed: () async {
-                if (reasonController.text.trim().isEmpty) {
+                final reasonErr = InputValidator.validateText(
+                  reasonController.text,
+                  fieldName: 'Void reason',
+                  required: true,
+                  minLength: 5,
+                );
+                if (reasonErr != null) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                        content: Text('Please state a reason for voiding.')),
+                    SnackBar(
+                      content: Text(reasonErr),
+                      backgroundColor: AppColors.dangerText,
+                    ),
                   );
                   return;
                 }

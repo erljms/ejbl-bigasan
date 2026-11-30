@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/utils/input_validator.dart';
 import '../../models/user_profile.dart';
 import '../../providers/app_providers.dart';
 import '../../widgets/app_header.dart';
@@ -65,6 +66,28 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           ),
           ElevatedButton(
             onPressed: () {
+              final validationErr = InputValidator.validateName(
+                    nameController.text,
+                    fieldName: 'Full name',
+                  ) ??
+                  InputValidator.validatePhone(
+                    phoneController.text,
+                    required: true,
+                  ) ??
+                  InputValidator.validateText(
+                    addressController.text,
+                    fieldName: 'Store address',
+                    minLength: 5,
+                  );
+              if (validationErr != null) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(validationErr),
+                    backgroundColor: AppColors.dangerText,
+                  ),
+                );
+                return;
+              }
               setState(() {
                 _editedName = nameController.text.trim();
                 _editedPhone = phoneController.text.trim();
@@ -132,8 +155,18 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             ),
             ElevatedButton(
               onPressed: () {
-                if (nameController.text.trim().isEmpty ||
-                    emailController.text.trim().isEmpty) {
+                final validationErr = InputValidator.validateName(
+                      nameController.text,
+                      fieldName: 'Full name',
+                    ) ??
+                    InputValidator.validateEmail(emailController.text);
+                if (validationErr != null) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(validationErr),
+                      backgroundColor: AppColors.dangerText,
+                    ),
+                  );
                   return;
                 }
                 Navigator.pop(ctx);
@@ -878,7 +911,20 @@ class _UsersScreenState extends State<_UsersScreen> {
             onPressed: () {
               final name = nameCtrl.text.trim();
               final email = emailCtrl.text.trim();
-              if (name.isEmpty || email.isEmpty) return;
+              final validationErr = InputValidator.validateName(
+                    name,
+                    fieldName: 'Full name',
+                  ) ??
+                  InputValidator.validateEmail(email);
+              if (validationErr != null) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(validationErr),
+                    backgroundColor: AppColors.dangerText,
+                  ),
+                );
+                return;
+              }
               final parts = name.split(RegExp(r'\s+'));
               final initials = parts.length >= 2
                   ? '${parts[0][0]}${parts[1][0]}'.toUpperCase()

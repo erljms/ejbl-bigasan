@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/currency_formatter.dart';
+import '../../core/utils/input_validator.dart';
 import '../../models/user_profile.dart';
 import '../../models/rice_variety.dart';
 import '../../providers/app_providers.dart';
@@ -219,30 +220,59 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                       onPressed: () async {
                         final code = codeController.text.trim();
                         final name = nameController.text.trim();
-                        final sackWt =
-                            double.tryParse(sackWeightController.text) ?? 0;
-                        final retailKg =
-                            double.tryParse(retailKgController.text) ?? 0;
-                        final wholesaleSack =
-                            double.tryParse(wholesaleSackController.text) ?? 0;
-                        final retailSack =
-                            double.tryParse(retailSackController.text) ??
-                                (retailKg * sackWt);
-                        final orderingPt =
-                            double.tryParse(orderingPointController.text) ??
-                                100;
+                        final validationErr = InputValidator.validateCode(
+                              code,
+                              fieldName: 'Rice code',
+                              minLength: 2,
+                              maxLength: 12,
+                            ) ??
+                            InputValidator.validateName(
+                              name,
+                              fieldName: 'Rice variety name',
+                            ) ??
+                            InputValidator.validatePositiveNumber(
+                              sackWeightController.text,
+                              fieldName: 'Sack weight (kg)',
+                            ) ??
+                            InputValidator.validatePositiveNumber(
+                              retailKgController.text,
+                              fieldName: 'Retail price per kg',
+                            ) ??
+                            InputValidator.validatePositiveNumber(
+                              wholesaleSackController.text,
+                              fieldName: 'Wholesale sack price',
+                            ) ??
+                            (retailSackController.text.trim().isNotEmpty
+                                ? InputValidator.validatePositiveNumber(
+                                    retailSackController.text,
+                                    fieldName: 'Retail sack price',
+                                  )
+                                : null) ??
+                            InputValidator.validateNonNegativeNumber(
+                              orderingPointController.text,
+                              fieldName: 'Ordering point (kg)',
+                              required: false,
+                            );
 
-                        if (code.isEmpty ||
-                            name.isEmpty ||
-                            sackWt <= 0 ||
-                            retailKg <= 0 ||
-                            wholesaleSack <= 0) {
+                        if (validationErr != null) {
                           setModalState(() {
-                            errorText =
-                                'Please fill in code, name, sack weight, and valid prices.';
+                            errorText = validationErr;
                           });
                           return;
                         }
+
+                        final sackWt =
+                            double.parse(sackWeightController.text.trim());
+                        final retailKg =
+                            double.parse(retailKgController.text.trim());
+                        final wholesaleSack =
+                            double.parse(wholesaleSackController.text.trim());
+                        final retailSack =
+                            double.tryParse(retailSackController.text.trim()) ??
+                                (retailKg * sackWt);
+                        final orderingPt = double.tryParse(
+                                orderingPointController.text.trim()) ??
+                            100;
 
                         Navigator.pop(ctx);
                         try {
@@ -468,7 +498,28 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                     const SizedBox(height: 20),
                     ElevatedButton(
                       onPressed: () async {
-                        if (qty <= 0 || cost <= 0) return;
+                        final validationErr =
+                            InputValidator.validatePositiveNumber(
+                                  qtyController.text,
+                                  fieldName: 'Quantity (kg)',
+                                ) ??
+                                InputValidator.validatePositiveNumber(
+                                  costController.text,
+                                  fieldName: 'Unit cost (puhunan/kg)',
+                                ) ??
+                                InputValidator.validateName(
+                                  supplierController.text,
+                                  fieldName: 'Supplier name',
+                                );
+                        if (validationErr != null) {
+                          ScaffoldMessenger.of(this.context).showSnackBar(
+                            SnackBar(
+                              content: Text(validationErr),
+                              backgroundColor: AppColors.dangerText,
+                            ),
+                          );
+                          return;
+                        }
                         Navigator.pop(ctx);
                         final repo = ref.read(ejblRepoProvider);
                         try {
@@ -1081,10 +1132,31 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
           ),
           ElevatedButton(
             onPressed: () async {
-              final rKg = double.tryParse(retailKgCtrl.text);
-              final wSack = double.tryParse(wholesaleSackCtrl.text);
-              final ordPt = double.tryParse(orderingPtCtrl.text);
-              if (rKg == null || wSack == null || ordPt == null) return;
+              final validationErr = InputValidator.validatePositiveNumber(
+                    retailKgCtrl.text,
+                    fieldName: 'Retail price per kg',
+                  ) ??
+                  InputValidator.validatePositiveNumber(
+                    wholesaleSackCtrl.text,
+                    fieldName: 'Wholesale price per sack',
+                  ) ??
+                  InputValidator.validateNonNegativeNumber(
+                    orderingPtCtrl.text,
+                    fieldName: 'Ordering point (kg)',
+                    required: true,
+                  );
+              if (validationErr != null) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(validationErr),
+                    backgroundColor: AppColors.dangerText,
+                  ),
+                );
+                return;
+              }
+              final rKg = double.parse(retailKgCtrl.text.trim());
+              final wSack = double.parse(wholesaleSackCtrl.text.trim());
+              final ordPt = double.parse(orderingPtCtrl.text.trim());
               Navigator.pop(ctx);
               try {
                 await ref.read(ejblRepoProvider).updateRicePrices(
