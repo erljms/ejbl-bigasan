@@ -1,10 +1,10 @@
 # EJBL System Architecture & Database Design (Flutter + Supabase)
 
-**Status (Nov 29, 2026):**
-- **Implemented:** Backend migrations `001`–`003` and the seed, applied to the team's Supabase project. The RPC rollback test (`supabase/tests/001_verify_rpcs_and_rls.sql`) passed, but it does not exercise RLS policies.
-- **Implemented:** A Flutter backend-console scaffold (login + read checks).
-- **Planned:** The feature screens, routing, state management and PDF export described below.
-- **Known open issues:** See section 5.
+**Status (Nov 30, 2026):**
+- **Applied on Supabase:** Backend migrations `001`–`003` and the seed.
+- **Ready to Apply in SQL Editor:** `supabase/migrations/004_security_and_accounting_fixes.sql` (fixes the Nov 29 security & void accounting defects) + upgraded `supabase/tests/001_verify_rpcs_and_rls.sql` (Tests 1–8 including real `SET LOCAL ROLE authenticated` RLS checks).
+- **Implemented:** Unified root Flutter & Dart app (`lib/`, `android/`, `web/`) wired to `EjblBackendService` + `EjblRepository`.
+- **Remaining Open Items:** See section 5.
 
 
 **Stack:** Flutter & Dart (**Android & Web / PWA**, online-only; native iOS excluded) + Supabase (PostgreSQL, Auth, Row Level Security, SQL RPC Functions).
@@ -76,37 +76,21 @@ erDiagram
 
 ---
 
-## 3. Flutter Project Structure
-
-### 3.1 Current (implemented)
-```text
-app/lib/
-├── main.dart                         # Config check, login gate, backend verification screen
-├── core/supabase_config.dart         # Reads SUPABASE_URL / SUPABASE_ANON_KEY from --dart-define
-├── models/ejbl_models.dart           # UserRole, UserProfile, InventorySummaryItem, SaleItemInput, PaymentInput
-└── services/ejbl_backend_service.dart  # Wraps the 6 RPCs + reads (profiles, views, BIR, void logs)
-```
-Current dependencies: `material_ui`, `supabase_flutter`, `intl`. **`go_router`, `flutter_riverpod`, `pdf`, and `printing` are not installed yet.**
-
-### 3.2 Target (planned, layered, feature-first)
+## 3. Flutter Project Structure (Unified Root)
 
 ```text
-app/lib/
-├── main.dart
-├── app.dart
-├── core/
-│   ├── config/supabase_config.dart      # Env vars via --dart-define (never commit secrets)
-│   ├── router/app_router.dart           # go_router with role-based route guards
-│   ├── theme/app_theme.dart
-│   └── utils/formatters.dart            # PHP currency, kg/sack helpers
-├── features/
-│   ├── auth/                            # Login, session provider, current_user_role
-│   ├── log/                             # Log In (multi-item SI/NSI sales, split pay) & Log Out (expenses)
-│   ├── inventory/                       # Stock summary, low-stock badge, FIFO batches, Receive Stock, Price Guide
-│   ├── consignment/                     # B2B client accounts, unpaid/partial balances, record collection
-│   ├── business_records/                # Auto Cashbook, Expenses, Daily Cash Box reconciliation (sobra/short)
-│   ├── void_audit/                      # Immutable voided/cancelled log viewer for Owner/Admin
-│   └── bir_books/                       # GL, CRJ, CDJ, GJ tabs + Capital + Owner manual edits + PDF export
+ejbl-capstone/
+├── android/ & web/                       # Mobile (Android) & Web PWA build targets
+├── lib/
+│   ├── main.dart                         # App entry, Supabase initialization, session restore, RBAC shell
+│   ├── core/supabase/supabase_config.dart # Reads SUPABASE_URL / SUPABASE_ANON_KEY from --dart-define
+│   ├── core/utils/input_validator.dart   # Domain input validation & gibberish guard
+│   ├── models/                           # UserProfile, RiceVariety, SaleModel, ExpenseModel, StockBatch, BirEntryModel, etc.
+│   ├── providers/app_providers.dart      # Riverpod providers backed by EjblRepository
+│   ├── services/ejbl_backend_service.dart # Wraps all 7 RPCs + Supabase reads
+│   ├── services/ejbl_repository.dart     # Live Supabase sync + demo offline fallback
+│   └── features/                         # auth, daily_log, inventory, business_records, bir_books, profile
+└── test/                                 # Widget & input validator unit tests
 ```
 
 ---
@@ -119,37 +103,16 @@ app/lib/
 
 ---
 
-## 5. Known Open Issues (found in the Nov 29, 2026 review; not fixed yet)
-These are defects in the current migrations `001`–`003`. They are planned for a future migration `004`.
+## 5. Open Issues & Migration `004` Status (Nov 30, 2026)
 
-**Security**
-1. **Inactive users pass RPC role checks.** `current_user_role()` returns `NULL` for inactive users, and `IF NULL NOT IN (...)` does not raise. Every RPC guard needs an explicit `v_role IS NULL` check.
-2. **Direct table writes bypass the RPCs.**
-   - The `INSERT` policies on `sales`, `sale_items`, `sale_payments` and `expenses` let any role write rows directly. That skips price-override checks, FIFO deduction, invoice numbering, the Admin-only withdrawal check and BIR posting.
-   - The `UPDATE` policies on `sales`, `expenses` and `stock_batches` let Managers change status or stock without a void audit log.
-   - None of these policies checks `created_by = auth.uid()`.
-3. **Staff can read `v_cashbook_entries`** for their own payments, because the view is `security_invoker` and they can read their own `sale_payments`. The spec says Staff have no Business Records access.
-4. **The `bir_ledger_entries` policy is `FOR ALL`,** so Admin can hard-delete BIR rows.
+### Resolved in `supabase/migrations/004_security_and_accounting_fixes.sql` *(Run in SQL Editor)*
+1. **Inactive/NULL user guard:** Every RPC now checks `v_uid IS NULL OR v_role IS NULL OR v_role NOT IN (...)`, and `EXECUTE` is revoked from `PUBLIC, anon`.
+2. **Direct table write bypasses:** Dropped direct `INSERT`/`UPDATE` RLS policies on `sales`, `sale_items`, `sale_payments`, `expenses`, and `stock_batches`; `capital_entries` is `SELECT`-only; `bir_ledger_entries` allows Admin `SELECT`/`INSERT(is_manual)`/`UPDATE` only (no `DELETE`); `daily_cash_reconciliations` allows Admin `INSERT`/`UPDATE` only (no `DELETE`).
+3. **Staff `v_cashbook_entries` leak:** View now filters `AND public.current_user_role() IN ('manager', 'admin')` with `security_invoker = true`.
+4. **Split/GCash/Consignment `void_sale` reversal & Manila dates:** `void_sale()` and `void_expense()` now use `(NOW() AT TIME ZONE 'Asia/Manila')::DATE`; `void_sale()` credits exact collected `Cash on Hand`, `Cash in Bank / GCash`, and unpaid `Accounts Receivable - Consignment`; `void_expense()` on `PERSONAL_WITHDRAWAL` credits `Owner Drawings`; `record_expense('COGS')` is blocked.
+5. **Capital contributions RPC:** Added `record_capital_entry()` (Admin-only) posting balanced `GJ` + `GL` entries, wired in `EjblBackendService.recordCapitalEntry()`.
 
-**Invoice numbering**
-
-5. **SI numbers can gap.** `nextval()` is not rolled back, so a failed `create_sale` uses up an SI number. That breaks the match with the physical receipt booklet.
-6. **The sequences start at 1.** The existing workbook's SI booklet is already past 139, and NSI numbers run `NSI-000`–`NSI-175`. The sequences must be set (`setval`) before go-live.
-
-**Bookkeeping**
-
-7. **`void_sale` posts the wrong reversal.**
-   - It always credits *Cash on Hand*, even for GCash/bank payments.
-   - For partly paid consignment sales, it reverses the full Accounts Receivable and does not reverse the cash already collected.
-8. **`void_expense` uses the wrong account for withdrawals.** On a `PERSONAL_WITHDRAWAL` it credits *Operating Expense – PERSONAL_WITHDRAWAL*, but the original entry debited *Owner Drawings*.
-9. **Manual COGS expenses are stuck.** `record_expense` accepts category `COGS`, but `void_expense` refuses to void COGS, and no stock-batch reversal RPC exists yet.
-10. **Some planned features have no RPC yet:**
-    - opening capital and owner contributions (`OWN-xxx`), which therefore don't post to the BIR books;
-    - daily cash reconciliation;
-    - manual BIR entries and edits;
-    - Manager "edit Log record".
-
-**Pricing and dates**
-
-11. **The pricing rules need confirmation.** KG sales always use `retail_kg_price` (`wholesale_kg_price` is unused), and the 3+ sack tier is checked per line item, not per order. Confirm both rules with the owner.
-12. **Void entry dates use `CURRENT_DATE` (UTC).** A void made before 08:00 Philippine time is dated the previous day.
+### Remaining Operational / Product Items (Pending Owner & Bookkeeper Decisions)
+1. **Go-live sequence numbers:** Run `setval('public.si_invoice_seq', ...)` / `setval('public.nsi_invoice_seq', ...)` before launch to match EJBL Bigasan's physical SI booklet; SI gap prevention on rolled-back `create_sale` (or advisory sequence table) can be decided pre-launch.
+2. **Pricing rule & BIR layout confirmations:** Confirm per-order vs. per-line 3+ sack tier and KG wholesale pricing (`wholesale_kg_price`) with the store owner, plus exact 4 BIR Book column layouts with the bookkeeper/accountant.
+3. **Optional Manager Log edit & stock batch reversal RPC:** If Managers need in-place non-financial edits (e.g., notes) or direct COGS batch reversal without void/re-receive, add scoped RPCs post-proposal defense.

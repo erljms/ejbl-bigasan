@@ -241,4 +241,24 @@ class EjblBackendService {
       'p_reason': reason.trim(),
     });
   }
+
+  /// RPC 7: Record opening/additional owner capital (Admin only) -> capital_entries + GJ/GL.
+  Future<String> recordCapitalEntry({
+    required DateTime entryDate,
+    required String entryType, // opening_capital | owner_contribution
+    required double amount,
+    required String description,
+    String paymentMethod = 'cash',
+    String? referenceNo,
+  }) async {
+    final result = await _client.rpc('record_capital_entry', params: {
+      'p_entry_date': _isoDate.format(entryDate),
+      'p_entry_type': entryType,
+      'p_amount': amount,
+      'p_description': description.trim(),
+      'p_payment_method': paymentMethod,
+      'p_reference_no': referenceNo,
+    });
+    return result as String;
+  }
 }

@@ -1,12 +1,10 @@
 -- =============================================================================
 -- EJBL Backend Verification Suite (Safe Rollback — leaves ZERO test data!)
--- Run this in Supabase SQL Editor AFTER running 001, 002, 003, and seed.sql, and
+-- Run this in Supabase SQL Editor AFTER running 001, 002, 003, 004, and seed.sql, and
 -- after creating your 3 test profiles (admin, manager, staff).
 --
--- LIMITATION: The SQL Editor runs as `postgres`, which bypasses RLS, and every RPC
--- is SECURITY DEFINER. This suite therefore verifies RPC role guards and business
--- logic only. It does NOT verify RLS table policies; test those by signing in
--- through the app (or with SET ROLE authenticated) as each role.
+-- Covers RPC role guards & business logic (Tests 1-7) AND real PostgreSQL RLS policy
+-- enforcement under SET LOCAL ROLE authenticated (Test 8).
 --
 -- What it tests inside a single transaction (rolled back at the end):
 --   1. receive_stock() — 2 FIFO batches at different puhunan/kg + auto COGS + CDJ/GL
@@ -17,8 +15,12 @@
 --                      0 rows in v_cashbook_entries until collected; then
 --                      record_consignment_payment() partial -> paid + CRJ/GL
 --   5. void_sale()   — restores exact 35 kg back to original 2 batches +
---                      immutable void_audit_logs snapshot + GJ/GL reversal
+--                      immutable void_audit_logs snapshot + split Cash/GCash GJ/GL reversal
 --   6. record_expense() & void_expense() — OPEX + Admin-only PERSONAL_WITHDRAWAL
+--   7. Migration 004 checks — NULL/inactive user block, COGS expense block,
+--                             PERSONAL_WITHDRAWAL void credits Owner Drawings, record_capital_entry()
+--   8. Real RLS under SET LOCAL ROLE authenticated — staff blocked from v_cashbook_entries,
+--      staff blocked from direct INSERT INTO sales, admin blocked from DELETE bir_ledger_entries
 -- =============================================================================
 
 BEGIN;
@@ -199,7 +201,120 @@ BEGIN
   IF v_cnt <> 1 THEN
     RAISE EXCEPTION 'TEST 6 FAILED: Personal withdrawal did not auto-link to capital_entries';
   END IF;
-  RAISE NOTICE 'PASS [6/6]: record_expense(), void_expense(), and Admin PERSONAL_WITHDRAWAL -> capital_entries all verified!';
+  RAISE NOTICE 'PASS [6/8]: record_expense(), void_expense(), and Admin PERSONAL_WITHDRAWAL -> capital_entries all verified!';
+
+  -- ---------------------------------------------------------------------------
+  -- TEST 7: Migration 004 checks (NULL/inactive block, COGS expense block,
+  --         split Cash+GCash void reversal, Owner Drawings reversal, record_capital_entry)
+  -- ---------------------------------------------------------------------------
+  -- 7a. Split Cash (1000) + GCash (910) SI void from TEST 5 must credit BOTH Cash on Hand & Cash in Bank / GCash
+  SELECT COUNT(*) INTO v_cnt
+  FROM public.bir_ledger_entries
+  WHERE source_type = 'void_reversal' AND source_id = v_sale_id
+    AND book_type = 'GJ' AND account_title = 'Cash on Hand' AND credit = 1000.00;
+  IF v_cnt <> 1 THEN
+    RAISE EXCEPTION 'TEST 7a FAILED: Expected GJ Cash on Hand credit 1000.00 on split SI void (got %)', v_cnt;
+  END IF;
+
+  SELECT COUNT(*) INTO v_cnt
+  FROM public.bir_ledger_entries
+  WHERE source_type = 'void_reversal' AND source_id = v_sale_id
+    AND book_type = 'GJ' AND account_title = 'Cash in Bank / GCash' AND credit = 910.00;
+  IF v_cnt <> 1 THEN
+    RAISE EXCEPTION 'TEST 7a FAILED: Expected GJ Cash in Bank / GCash credit 910.00 on split SI void (got %)', v_cnt;
+  END IF;
+
+  -- 7b. Voiding a PERSONAL_WITHDRAWAL must credit Owner Drawings
+  SELECT id INTO v_exp_id FROM public.expenses WHERE invoice_no = 'DRAW-TEST' LIMIT 1;
+  PERFORM public.void_expense(v_exp_id, 'Reverse withdrawal test');
+  SELECT COUNT(*) INTO v_cnt
+  FROM public.bir_ledger_entries
+  WHERE source_type = 'void_reversal' AND source_id = v_exp_id
+    AND book_type = 'GJ' AND account_title = 'Owner Drawings' AND credit = 500.00;
+  IF v_cnt <> 1 THEN
+    RAISE EXCEPTION 'TEST 7b FAILED: Expected GJ Owner Drawings credit 500.00 (got %)', v_cnt;
+  END IF;
+
+  -- 7c. Direct record_expense('COGS') must be rejected
+  v_blocked := FALSE;
+  BEGIN
+    PERFORM public.record_expense(CURRENT_DATE, 'COGS-BAD', 'COGS', 'Manual COGS test', 'cash', 100.00, NULL, NULL);
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM LIKE '%receive_stock%' THEN
+      v_blocked := TRUE;
+    ELSE
+      RAISE;
+    END IF;
+  END;
+  IF NOT v_blocked THEN
+    RAISE EXCEPTION 'TEST 7c FAILED: Direct COGS expense was not blocked!';
+  END IF;
+
+  -- 7d. record_capital_entry() creates capital row + balanced GJ/GL entries
+  PERFORM public.record_capital_entry(CURRENT_DATE, 'owner_contribution', 5000.00, 'Expansion capital test', 'cash', 'OWN-TEST');
+  SELECT COUNT(*) INTO v_cnt FROM public.bir_ledger_entries WHERE reference_no = 'OWN-TEST' AND source_type = 'capital';
+  IF v_cnt <> 4 THEN
+    RAISE EXCEPTION 'TEST 7d FAILED: Expected 4 BIR ledger entries (GJ+GL) for capital contribution, got %', v_cnt;
+  END IF;
+
+  -- 7e. Unauthenticated / NULL user must be blocked on receive_stock()
+  PERFORM set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000000', true);
+  v_blocked := FALSE;
+  BEGIN
+    PERFORM public.receive_stock(v_cp_id, NULL, CURRENT_DATE, 25, 44.00, 'cash', 'DR-BAD', NULL, FALSE, NULL);
+  EXCEPTION WHEN OTHERS THEN
+    v_blocked := TRUE;
+  END;
+  IF NOT v_blocked THEN
+    RAISE EXCEPTION 'TEST 7e FAILED: Unknown/inactive user was allowed into receive_stock()!';
+  END IF;
+
+  RAISE NOTICE 'PASS [7/8]: Migration 004 guards, split void reversals, Owner Drawings reversal & record_capital_entry() verified!';
+END $$;
+
+-- -----------------------------------------------------------------------------
+-- TEST 8: True PostgreSQL RLS Policy Enforcement under SET LOCAL ROLE authenticated
+-- -----------------------------------------------------------------------------
+DO $$
+DECLARE
+  v_staff_id UUID;
+  v_admin_id UUID;
+  v_cnt      INT;
+  v_blocked  BOOLEAN := FALSE;
+BEGIN
+  SELECT id INTO v_staff_id FROM public.profiles WHERE role = 'staff' AND is_active LIMIT 1;
+  SELECT id INTO v_admin_id FROM public.profiles WHERE role = 'admin' AND is_active LIMIT 1;
+
+  EXECUTE 'SET LOCAL ROLE authenticated';
+
+  -- 8a. Staff must get 0 rows from v_cashbook_entries & fail direct INSERT INTO sales
+  PERFORM set_config('request.jwt.claim.sub', v_staff_id::text, true);
+  SELECT COUNT(*) INTO v_cnt FROM public.v_cashbook_entries;
+  IF v_cnt <> 0 THEN
+    RAISE EXCEPTION 'TEST 8a FAILED: Staff saw % rows in v_cashbook_entries (expected 0)', v_cnt;
+  END IF;
+
+  v_blocked := FALSE;
+  BEGIN
+    INSERT INTO public.sales (sale_date, invoice_type, invoice_no, rice_subtotal, created_by)
+    VALUES (CURRENT_DATE, 'NSI', 'NSI-DIRECT-BAD', 100.00, v_staff_id);
+  EXCEPTION WHEN insufficient_privilege THEN
+    v_blocked := TRUE;
+  END;
+  IF NOT v_blocked THEN
+    RAISE EXCEPTION 'TEST 8a FAILED: Staff direct INSERT INTO sales was not blocked by RLS!';
+  END IF;
+
+  -- 8b. Admin must NOT be able to DELETE from bir_ledger_entries (0 rows deleted / blocked)
+  PERFORM set_config('request.jwt.claim.sub', v_admin_id::text, true);
+  DELETE FROM public.bir_ledger_entries WHERE reference_no = 'OWN-TEST';
+  GET DIAGNOSTICS v_cnt = ROW_COUNT;
+  IF v_cnt <> 0 THEN
+    RAISE EXCEPTION 'TEST 8b FAILED: Admin deleted % rows from bir_ledger_entries (expected 0)', v_cnt;
+  END IF;
+
+  RESET ROLE;
+  RAISE NOTICE 'PASS [8/8]: True RLS policies enforced (Staff Cashbook=0, direct INSERT blocked, BIR DELETE=0)!';
 END $$;
 
 ROLLBACK;

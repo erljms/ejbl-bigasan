@@ -43,7 +43,8 @@ Follow these steps once on your Windows machine. Git (`2.54.0`) and VS Code are 
    1. `supabase/migrations/001_initial_schema.sql` (tables, RLS, RPCs)
    2. `supabase/migrations/002_security_invoker_views.sql` (makes both views respect the caller's RLS; skipping it lets views bypass RLS)
    3. `supabase/migrations/003_bir_si_only_posting.sql` (only `SI` sales auto-post to the BIR books; skipping it makes `NSI` sales post too)
-   4. `supabase/seed.sql` (23 rice varieties + 2 consignment clients)
+   4. `supabase/migrations/004_security_and_accounting_fixes.sql` (closes direct-write & Staff Cashbook RLS gaps, fixes `void_sale`/`void_expense` accounting & Manila dates, adds `record_capital_entry()`)
+   5. `supabase/seed.sql` (23 rice varieties + 2 consignment clients)
 3. Create 3 test accounts in **Authentication → Users → Add User** (enable **Auto Confirm User**):
    - e.g. `admin@ejbl.local`, `manager@ejbl.local`, `staff@ejbl.local`
 4. Copy each user's UUID from **Authentication → Users** and insert their roles in **SQL Editor**:
@@ -58,18 +59,16 @@ Follow these steps once on your Windows machine. Git (`2.54.0`) and VS Code are 
    - **anon / publishable public key** (`SUPABASE_ANON_KEY`)
    - **NEVER** copy or put the `service_role` / secret key in the Flutter app.
 6. *(Optional)* Run `supabase/tests/001_verify_rpcs_and_rls.sql` in the SQL Editor. It runs inside a transaction and rolls back, so it leaves no test data.
-   - It needs migrations 001–003, the seed, and the 3 profiles above.
-   - It checks the RPC role guards, FIFO math, consignment flow and SI-only posting.
-   - **It does not test RLS policies:** the SQL Editor runs as the `postgres` role, which bypasses RLS. Check RLS by signing in to the app with each test account.
+   - It needs migrations 001–004, the seed, and the 3 profiles above.
+   - It checks RPC role guards, FIFO math, consignment flow, SI-only posting, `004` void/capital fixes, and true RLS enforcement under `SET LOCAL ROLE authenticated`.
 
 ---
 
-## Step 3: Running the Flutter App (`app/`)
+## Step 3: Running the Flutter App (Repo Root)
 
-Recommended: copy `app/env.example.json` to `app/env.json` (gitignored), paste your URL and publishable key, then:
+Recommended: copy `env.example.json` to `env.json` (gitignored) at the repository root, paste your URL and publishable key, then:
 
 ```powershell
-cd app
 flutter run -d chrome --dart-define-from-file=env.json
 ```
 

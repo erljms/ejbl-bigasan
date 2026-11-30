@@ -24,6 +24,7 @@ class EjblRepository {
   }
 
   final List<Map<String, dynamic>> _suppliers = [];
+  Map<String, dynamic>? _latestReconciliation;
   double _liveCashBoxBalance = 0.0;
   double _liveGcashBalance = 0.0;
   double _liveTodaySales = 0.0;
@@ -426,6 +427,9 @@ class EjblRepository {
           .fold(0.0, (sum, e) => sum + e.amount);
 
   List<Map<String, dynamic>> get suppliers => List.unmodifiable(_suppliers);
+  Map<String, dynamic>? get latestReconciliation => _latestReconciliation == null
+      ? null
+      : Map<String, dynamic>.unmodifiable(_latestReconciliation!);
 
   UserRole _mapApiRole(api.UserRole role) {
     switch (role) {
@@ -775,9 +779,17 @@ class EjblRepository {
       }
       _liveCashBoxBalance = cashIn - cashOut;
       _liveGcashBalance = onlineIn - onlineOut;
+
+      _latestReconciliation = await client
+          .from('daily_cash_reconciliations')
+          .select()
+          .order('recon_date', ascending: false)
+          .limit(1)
+          .maybeSingle();
     } else {
       _liveCashBoxBalance = 0.0;
       _liveGcashBalance = 0.0;
+      _latestReconciliation = null;
     }
 
     // 8. Void audit logs (Manager own, Admin all)
@@ -1447,11 +1459,9 @@ class EjblRepository {
           .from('consignment_clients')
           .insert({
             'business_name': trimmedName,
-            'contact_person': contactPerson.trim().isEmpty
-                ? trimmedName
-                : contactPerson.trim(),
-            'contact_info': phone.trim(),
-            'total_balance': 0.0,
+            'contact_info': phone.trim().isEmpty ? null : phone.trim(),
+            'payment_schedule': 'Every Sunday',
+            'notes': contactPerson.trim().isEmpty ? null : contactPerson.trim(),
             'is_active': true,
           })
           .select()
@@ -1554,16 +1564,26 @@ class EjblRepository {
     }
 
     if (isSupabaseConnected) {
-      final dbType =
-          entryType == 'withdrawal' ? 'owner_withdrawal' : 'owner_contribution';
-      await _supabase!.from('capital_entries').insert({
-        'entry_date': DateFormat('yyyy-MM-dd').format(DateTime.now()),
-        'entry_type': dbType,
-        'payment_method': 'cash',
-        'amount': amount,
-        'description': description,
-        'created_by': currentUser.id,
-      });
+      if (entryType == 'withdrawal') {
+        await _backend!.recordExpense(
+          expenseDate: DateTime.now(),
+          category: 'PERSONAL_WITHDRAWAL',
+          description: description,
+          paymentMethod: 'cash',
+          amount: amount,
+        );
+      } else {
+        final dbType = entryType == 'opening_capital'
+            ? 'opening_capital'
+            : 'owner_contribution';
+        await _backend!.recordCapitalEntry(
+          entryDate: DateTime.now(),
+          entryType: dbType,
+          amount: amount,
+          description: description,
+          paymentMethod: 'cash',
+        );
+      }
       await syncFromSupabase();
       return;
     }
@@ -1605,5 +1625,6 @@ class EjblRepository {
       },
       onConflict: 'recon_date',
     );
+    await syncFromSupabase();
   }
 }

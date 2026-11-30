@@ -21,9 +21,13 @@ class ConsignmentClient {
     return ConsignmentClient(
       id: json['id'] as String,
       businessName: json['business_name'] as String,
-      contactPerson: json['contact_person'] as String? ?? '',
+      contactPerson: (json['contact_person'] as String?) ??
+          (json['notes'] as String?) ??
+          '',
       contactInfo: json['contact_info'] as String? ?? '',
-      paymentTerms: json['payment_terms'] as String? ?? '15 days',
+      paymentTerms: (json['payment_terms'] as String?) ??
+          (json['payment_schedule'] as String?) ??
+          'Every Sunday',
       totalBalance: (json['total_balance'] as num?)?.toDouble() ?? 0.0,
       isActive: json['is_active'] as bool? ?? true,
     );
