@@ -1,8 +1,7 @@
 -- =============================================================================
 -- EJBL Bigasan — Initial Supabase PostgreSQL Schema, RLS, and Atomic FIFO RPCs
 -- Stack: Flutter & Dart (Android & Web / PWA, online-only) + Supabase
--- Status: Applied to the team Supabase project (Nov 2026). Known defects are listed in
---         docs/architecture_and_schema.md section 5 (to be fixed in a later migration).
+-- Status: Proposed migration (not yet executed against a live Supabase project)
 -- =============================================================================
 
 CREATE EXTENSION IF NOT EXISTS pgcrypto;

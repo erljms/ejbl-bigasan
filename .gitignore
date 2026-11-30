@@ -1,31 +1,102 @@
-# Environment & Secrets (NEVER commit)
+# ==============================================================================
+# 1. Environment & Secret Configuration Files
+# ==============================================================================
 .env
 .env.*
+*.env
 !.env.example
-app/env.json
+!.env.sample
+!.env.template
+
+env.json
+env.*.json
+*.env.json
+!env.example.json
+
+secrets.json
+secrets.yaml
+secrets.yml
+*secret*.json
+*secret*.yaml
+*secret*.yml
+*secret*.dart
+config.local.json
+local.properties
+*.local
+*.local.*
+
+# ==============================================================================
+# 2. Private Folders & Confidential Exports / Backups
+# ==============================================================================
+private/
+confidential/
+secrets/
+backups/
+exports/
+*.bak
+*.backup
+*.dump
+*.db
+*.sqlite
+*.sqlite3
+*.xlsx
+*.xls
+*.csv
+
+# ==============================================================================
+# 3. API Keys, Certificates, Keystores & Mobile Signing Credentials
+# ==============================================================================
+*.pem
+*.key
+*.p12
+*.p8
+*.pfx
+*.crt
+*.cer
+*.der
 *.jks
 *.keystore
+*.mobileprovision
 key.properties
 google-services.json
 GoogleService-Info.plist
+firebase_options.dart
+*credentials*.json
+*service-account*.json
+*service_account*.json
+*_key.json
+token.json
 
-# Database dumps & local backups
-*.sql.bak
-*.dump
-*.csv.local
+# ==============================================================================
+# 4. Supabase Local & Temporary Secrets
+# ==============================================================================
+supabase/.temp/
+supabase/.branches/
+supabase/config.local.toml
 
-# Flutter / Dart build artifacts
-app/.dart_tool/
-app/.flutter-plugins
-app/.flutter-plugins-dependencies
-app/build/
-app/.packages
-app/pubspec.lock.bak
-app/android/local.properties
-app/android/.gradle/
+# ==============================================================================
+# 5. Flutter & Dart Generated / Build Files
+# ==============================================================================
+.dart_tool/
+.packages
+.flutter-plugins
+.flutter-plugins-dependencies
+build/
+coverage/
+*.g.dart
+*.freezed.dart
 
-# OS & Editor
+# ==============================================================================
+# 6. IDE, AI Tooling, Logs & OS Files
+# ==============================================================================
+.idea/
+.vscode/
+.gemini/
+.agent/
+.claude/
+.cursor/
+.tmp_*/
+*.iml
+*.log
 .DS_Store
 Thumbs.db
-.idea/
-*.iml
