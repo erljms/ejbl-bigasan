@@ -3,10 +3,10 @@
 **Project:** EJBL: An Integrated Sales, Expense Tracking, Basic Bookkeeping, and FIFO Inventory Management System for EJBL Bigasan  
 **Store Location:** Blk 9 Lot 1, Phase 5E, Verdantpoint, San Isidro, Rodriguez, Rizal, 1860  
 **Target Environments:**
-- **Android APK (Release):** `app-release.apk` (`56.1 MB`, built from commit `970663a` — demo-free + expense void enabled)
-- **Web PWA (Vercel Production):** `https://ejbl-bigasan.vercel.app` (deployed via GitHub Actions CI on `main`)
-- **Live Shared Backend:** Supabase PostgreSQL (`kethuvbugykkazolcxme.supabase.co`)
-- **Web PWA Automated Live QA Run Date:** December 2, 2026 (`Business Owner` authenticated session)
+- **Android APK (Release):** `app-release.apk` (`56.2 MB`, built from commit `2c62c01` — demo-free + expense void + Combo A 30-day velocity)
+- **Web PWA (Vercel Production):** `https://ejbl-bigasan.vercel.app` (deployed via GitHub Actions CI on `main`, verified at commit `2c62c01`)
+- **Live Shared Backend:** Supabase PostgreSQL (`kethuvbugykkazolcxme.supabase.co`, seeded with `supabase/seeds/002_import_excel_snapshot.sql`)
+- **Web PWA Automated Live QA Run Dates:** December 2, 2026 (`Suites 1–7` pre-import mutations + `Suite 8` post-import verification under `Business Owner` authenticated session)
 
 ---
 
@@ -91,12 +91,24 @@
 
 ---
 
+## Test Suite 8 — Combo A Decision Support & Real Excel Data Snapshot Verification *(Post-Import)*
+
+| ID | Test Scenario | Steps to Execute | Expected Result | Android APK | Web PWA | Notes (Dec 2, 2026 Post-Import `2c62c01`) |
+|---|---|---|---|---|---|---|
+| UAT-8.1 | **Batch Rotation & Aging Tiers** | After running `002_import_excel_snapshot.sql`, open `Inventory` and inspect batch aging badges across stocked varieties. | Oldest FIFO batches classify accurately into `Fresh (<15d)`, `Aging (15–29d)`, and `Sell First (>=30d)` badges plus store-wide rotation banner. | [ ] Pass / [ ] Fail | [x] Pass | Verified `10` stocked varieties (`BP`, `JD`, `JR`, `MC`, `MCL`, `MO`, `O`, `PH`, `SCB`, `SH`), `16` low-stock alerts, & `9` aging batches led by `MC · MAGIC CASTLE` (`Sell First · 42d`, `525 kg`). |
+| UAT-8.2 | **30-Day Rolling Velocity Forecasts** | Inspect Days-of-Stock forecasts on stocked varieties (`BP`, `JD`, `MC`) and sold-out active varieties (`AM`, `CP`, `PT`). | 30-day rolling velocity calculates `avgDailyKgSold`, remaining days of stock, and suggested restock sack counts without fabricating Nov dates. | [ ] Pass / [ ] Fail | [x] Pass | Verified live forecasts: `BP ~25.5d @ 4.0 kg/day`, `JD ~37.5d @ 2.0 kg/day`, `MC ~99.8d @ 5.3 kg/day`, plus `0 kg` restock prompts (`AM ~10 sacks`, `CP ~4 sacks`, `PT ~5 sacks`). |
+| UAT-8.3 | **Puhunan Margin Protector Alerts** | Review Inventory cards as Owner for supplier *puhunan* margin warnings and suggested retail prices. | Varieties below `10%` margin (or `<15%` with cost hike) display red/amber Margin Protector alerts and suggested `₱/kg` adjustments (hidden from Staff). | [ ] Pass / [ ] Fail | [x] Pass | Top banner flagged `SWEET HASMINE (-5.6%, suggest ₱60.00/kg)`; inline alerts verified on `SH` (`-5.6%`), `MO` (`5.3%`, `₱41.00`), `MC` (`8.8%`, `₱52.00`), & `JD` (`9.6%`, `₱56.00`). |
+| UAT-8.4 | **FIFO Profit Card & Consignment AR** | Open `Records → Cashbook` and `Records → Consignments`; cross-check Daily Log `All Transactions`. | Cashbook computes `Gross Profit = Revenue − FIFO COGS` and `Net Profit = Gross Profit − OpEx` (excluding restock COGS & drawings); `GA-RA-HE` displays imported `₱2,500.00` AR. | [ ] Pass / [ ] Fail | [x] Pass | `Cash Box ₱4,075.60`, `GCash -₱514.80`, `FIFO Gross Profit ₱4,928.80 (15.3%)`, `OpEx ₱1,600.00`, `Net Profit ₱3,328.80`; `GA-RA-HE` Pending `₱2,500.00`; `COGS` rows hide `Void` (`UAT-5.3`) & `asdfasdf` blocked (`UAT-7.1`). |
+| UAT-8.5 | **Post-Import BIR Books & Capital Sync** | Inspect `Books → CRJ`, `CDJ`, `GJ`, `GL`, and `Capital` after Excel import. | All 4 BIR books show exact `Balanced` debits/credits (`CRJ + CDJ + GJ == GL`); Capital displays `₱80,000.00` opening capital (`03 May 2026`) minus withdrawals. | [ ] Pass / [ ] Fail | [x] Pass | `CRJ ₱23,925.60`, `CDJ ₱26,110.00`, `GJ ₱82,745.20`, `GL ₱132,780.80` (all `Balanced`, `0` console / `0` HTTP errors); Capital net `₱77,500.00` (`6 entries`). |
+
+---
+
 ## UAT Sign-Off Summary
 
 | Role / Reviewer | Name | Environment Tested | Date Tested | Overall Verdict | Signature / Remarks |
 |---|---|---|---|---|---|
 | **Business Owner (End User)** | | [ ] APK  [ ] Web PWA | | [ ] Approved / [ ] Rework | |
-| **Capstone Backend Lead** | Earl James Benagua | [ ] APK  [x] Web PWA | 2026-12-02 | [x] Web PWA QA Passed (APK pending) | Web PWA Suites 1.1–1.3, 2–7 passed after fixes (`970663a`). |
+| **Capstone Backend Lead** | Earl James Benagua | [ ] APK  [x] Web PWA | 2026-12-02 | [x] Web PWA QA Passed (APK pending) | Web PWA Suites `1.1–1.3`, `2–7` (pre-import mutations) and Suite `8` (post-import `002_import_excel_snapshot.sql` + `2c62c01`) all passed with 0 console/HTTP errors. |
 | **Capstone Lead / QA** | | [ ] APK  [ ] Web PWA | | [ ] Approved / [ ] Rework | |
 
 ### Defect / Issue Log (Dec 2, 2026 QA Cycle)
