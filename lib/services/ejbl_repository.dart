@@ -17,11 +17,21 @@ class EjblRepository {
 
   SupabaseClient? get supabase => _supabase;
   EjblBackendService? get backend => _backend;
-  bool get isSupabaseConnected => _supabase != null;
+  bool get isSupabaseConfigured => _supabase != null;
+  bool get isSupabaseConnected => _supabase?.auth.currentSession != null;
 
   EjblRepository({SupabaseClient? supabase}) : _supabase = supabase {
     _backend = supabase != null ? EjblBackendService(supabase) : null;
   }
+
+  static UserProfile _emptyUserProfile() => UserProfile(
+        id: '',
+        fullName: '',
+        role: UserRole.staff,
+        email: '',
+        phone: '',
+        isActive: false,
+      );
 
   final List<Map<String, dynamic>> _suppliers = [];
   Map<String, dynamic>? _latestReconciliation;
@@ -30,370 +40,17 @@ class EjblRepository {
   double _liveTodaySales = 0.0;
   double _liveTodayExpenses = 0.0;
 
-  // Active Current User State
-  UserProfile currentUser = UserProfile(
-    id: 'usr-admin-01',
-    fullName: 'Business Owner',
-    role: UserRole.admin,
-    email: 'admin@ejbl.ph',
-    phone: '+63 917 555 0186',
-    storeAddress:
-        'Blk 9 Lot 1, Phase 5E, Verdantpoint, San Isidro, Rodriguez, Rizal',
-  );
+  // Active Current User State (populated only after Supabase Auth)
+  UserProfile currentUser = _emptyUserProfile();
 
-  // In-Memory Seed Data matching Screenshots
-  final List<RiceVariety> _riceVarieties = [
-    RiceVariety(
-      id: 'rice-cp',
-      code: 'CP',
-      name: 'Sinandomeng',
-      wholesaleSackPrice: 1250.00,
-      retailSackPrice: 1300.00,
-      retailKgPrice: 54.00,
-      orderingPointKg: 40.00,
-      currentStockKg: 142.00,
-    ),
-    RiceVariety(
-      id: 'rice-mc',
-      code: 'MC',
-      name: 'Maharlika',
-      wholesaleSackPrice: 1200.00,
-      retailSackPrice: 1250.00,
-      retailKgPrice: 52.00,
-      orderingPointKg: 50.00,
-      currentStockKg: 86.00,
-    ),
-    RiceVariety(
-      id: 'rice-ph',
-      code: 'PH',
-      name: 'Premium Hasmin',
-      wholesaleSackPrice: 1475.00,
-      retailSackPrice: 1550.00,
-      retailKgPrice: 63.00,
-      orderingPointKg: 50.00, // Triggering low-stock alert!
-      currentStockKg: 38.00,
-    ),
-    RiceVariety(
-      id: 'rice-dn',
-      code: 'DN',
-      name: 'Dinorado Special',
-      wholesaleSackPrice: 1350.00,
-      retailSackPrice: 1420.00,
-      retailKgPrice: 58.00,
-      orderingPointKg: 30.00,
-      currentStockKg: 110.00,
-    ),
-    RiceVariety(
-      id: 'rice-sc',
-      code: 'SC',
-      name: 'Super C4',
-      wholesaleSackPrice: 1150.00,
-      retailSackPrice: 1220.00,
-      retailKgPrice: 50.00,
-      orderingPointKg: 40.00,
-      currentStockKg: 95.00,
-    ),
-  ];
-
-  final List<StockBatch> _stockBatches = [
-    StockBatch(
-      id: 'batch-cp-01',
-      riceVarietyId: 'rice-cp',
-      batchNo: 'BATCH-20261101-01',
-      receivedDate: DateTime(2026, 11, 1),
-      initialKg: 100.00,
-      remainingKg: 42.00,
-      unitCostPerKg: 42.00,
-      status: 'active',
-    ),
-    StockBatch(
-      id: 'batch-cp-02',
-      riceVarietyId: 'rice-cp',
-      batchNo: 'BATCH-20261115-02',
-      receivedDate: DateTime(2026, 11, 15),
-      initialKg: 100.00,
-      remainingKg: 100.00,
-      unitCostPerKg: 43.50,
-      status: 'active',
-    ),
-    StockBatch(
-      id: 'batch-mc-01',
-      riceVarietyId: 'rice-mc',
-      batchNo: 'BATCH-20261110-01',
-      receivedDate: DateTime(2026, 11, 10),
-      initialKg: 100.00,
-      remainingKg: 86.00,
-      unitCostPerKg: 40.00,
-      status: 'active',
-    ),
-    StockBatch(
-      id: 'batch-ph-01',
-      riceVarietyId: 'rice-ph',
-      batchNo: 'BATCH-20261108-01',
-      receivedDate: DateTime(2026, 11, 8),
-      initialKg: 75.00,
-      remainingKg: 38.00,
-      unitCostPerKg: 49.00,
-      status: 'active',
-    ),
-  ];
-
-  final List<SaleModel> _sales = [
-    SaleModel(
-      id: 'sale-001',
-      invoiceType: 'SI',
-      invoiceNo: 'SI 1042',
-      saleDate: DateTime(2026, 11, 22, 10, 42),
-      fulfillmentType: 'walk_in',
-      subtotal: 1250.00,
-      totalAmount: 1250.00,
-      totalCogs: 1050.00,
-      paymentMethod: 'cash',
-      paymentStatus: 'paid',
-      status: 'active',
-      items: [
-        SaleItemModel(
-          id: 'item-001',
-          saleId: 'sale-001',
-          riceVarietyId: 'rice-cp',
-          riceVarietyCode: 'CP',
-          riceVarietyName: 'Sinandomeng',
-          unit: 'sack',
-          qtyInput: 1,
-          totalKg: 25.0,
-          appliedPricePerKg: 1250.00,
-          lineTotal: 1250.00,
-          itemCogs: 1050.00,
-        ),
-      ],
-    ),
-    SaleModel(
-      id: 'sale-002',
-      invoiceType: 'NSI',
-      invoiceNo: 'NSI-0217',
-      saleDate: DateTime(2026, 11, 22, 10, 18),
-      fulfillmentType: 'walk_in',
-      subtotal: 260.00,
-      totalAmount: 260.00,
-      totalCogs: 200.00,
-      paymentMethod: 'gcash',
-      paymentStatus: 'paid',
-      status: 'active',
-      items: [
-        SaleItemModel(
-          id: 'item-002',
-          saleId: 'sale-002',
-          riceVarietyId: 'rice-mc',
-          riceVarietyCode: 'MC',
-          riceVarietyName: 'Maharlika',
-          unit: 'kg',
-          qtyInput: 5,
-          totalKg: 5.0,
-          appliedPricePerKg: 52.00,
-          lineTotal: 260.00,
-          itemCogs: 200.00,
-        ),
-      ],
-    ),
-    SaleModel(
-      id: 'sale-003',
-      invoiceType: 'SI',
-      invoiceNo: 'SI 1041',
-      saleDate: DateTime(2026, 11, 22, 9, 51),
-      fulfillmentType: 'delivery',
-      deliveryFee: 0.0,
-      subtotal: 630.00,
-      totalAmount: 630.00,
-      totalCogs: 490.00,
-      paymentMethod: 'others',
-      paymentStatus: 'paid',
-      status: 'active',
-      items: [
-        SaleItemModel(
-          id: 'item-003',
-          saleId: 'sale-003',
-          riceVarietyId: 'rice-ph',
-          riceVarietyCode: 'PH',
-          riceVarietyName: 'Premium Hasmin',
-          unit: 'kg',
-          qtyInput: 10,
-          totalKg: 10.0,
-          appliedPricePerKg: 63.00,
-          lineTotal: 630.00,
-          itemCogs: 490.00,
-        ),
-      ],
-    ),
-    SaleModel(
-      id: 'sale-004',
-      invoiceType: 'NSI',
-      invoiceNo: 'NSI-0216',
-      saleDate: DateTime(2026, 11, 22, 9, 22),
-      fulfillmentType: 'walk_in',
-      subtotal: 162.00,
-      totalAmount: 162.00,
-      totalCogs: 126.00,
-      paymentMethod: 'cash',
-      paymentStatus: 'paid',
-      status: 'voided', // VOIDED in screenshot!
-      items: [
-        SaleItemModel(
-          id: 'item-004',
-          saleId: 'sale-004',
-          riceVarietyId: 'rice-cp',
-          riceVarietyCode: 'CP',
-          riceVarietyName: 'Sinandomeng',
-          unit: 'kg',
-          qtyInput: 3,
-          totalKg: 3.0,
-          appliedPricePerKg: 54.00,
-          lineTotal: 162.00,
-          itemCogs: 126.00,
-        ),
-      ],
-    ),
-  ];
-
-  final List<ExpenseModel> _expenses = [
-    ExpenseModel(
-      id: 'exp-001',
-      expenseDate: DateTime(2026, 11, 22),
-      invoiceNo: 'EXP-031',
-      category: 'FUEL',
-      description: 'Delivery tricycle fuel',
-      paymentMethod: 'cash',
-      amount: 450.00,
-    ),
-    ExpenseModel(
-      id: 'exp-002',
-      expenseDate: DateTime(2026, 11, 22),
-      invoiceNo: 'EXP-032',
-      category: 'SUPPLIES',
-      description: 'Plastic packaging sacks and tie',
-      paymentMethod: 'cash',
-      amount: 820.00,
-    ),
-  ];
-
-  final List<ConsignmentClient> _consignmentClients = [
-    ConsignmentClient(
-      id: 'con-001',
-      businessName: 'GA-RA-HE Carinderia',
-      contactPerson: 'Ate Susan',
-      contactInfo: '+63 917 111 2233',
-      paymentTerms: '15 days',
-      totalBalance: 2500.00,
-    ),
-    ConsignmentClient(
-      id: 'con-002',
-      businessName: 'Caribbean Grill & Resto',
-      contactPerson: 'Chef Tony',
-      contactInfo: '+63 917 444 5566',
-      paymentTerms: '30 days',
-      totalBalance: 4850.00,
-    ),
-  ];
-
-  final List<VoidAuditModel> _voidAuditLogs = [
-    VoidAuditModel(
-      id: 'void-001',
-      recordType: 'sale',
-      recordId: 'sale-004',
-      originalSnapshot: {
-        'invoice_no': 'NSI-0216',
-        'amount': 162.00,
-        'item': 'Sinandomeng 3kg'
-      },
-      reason: 'Customer cancelled transaction right before packing.',
-      voidedByName: 'Store Manager',
-      voidedAt: DateTime(2026, 11, 22, 9, 25),
-    ),
-  ];
-
-  final List<BirEntryModel> _birEntries = [
-    BirEntryModel(
-      id: 'bir-001',
-      bookType: 'GL',
-      entryDate: DateTime(2026, 6, 8),
-      accountTitle: 'Cash on Hand',
-      debit: 1250.00,
-      credit: 0.00,
-      sourceRef: 'SI 1042',
-    ),
-    BirEntryModel(
-      id: 'bir-002',
-      bookType: 'GL',
-      entryDate: DateTime(2026, 6, 8),
-      accountTitle: 'Sales Revenue',
-      debit: 0.00,
-      credit: 1250.00,
-      sourceRef: 'SI 1042',
-    ),
-    BirEntryModel(
-      id: 'bir-003',
-      bookType: 'GL',
-      entryDate: DateTime(2026, 6, 8),
-      accountTitle: 'Accounts Receivable',
-      debit: 2500.00,
-      credit: 0.00,
-      sourceRef: 'CON-018',
-    ),
-    BirEntryModel(
-      id: 'bir-004',
-      bookType: 'GL',
-      entryDate: DateTime(2026, 6, 8),
-      accountTitle: 'Consignment Sales',
-      debit: 0.00,
-      credit: 2500.00,
-      sourceRef: 'CON-018',
-    ),
-    BirEntryModel(
-      id: 'bir-005',
-      bookType: 'GL',
-      entryDate: DateTime(2026, 6, 7),
-      accountTitle: 'Delivery Fuel',
-      debit: 450.00,
-      credit: 0.00,
-      sourceRef: 'EXP-031',
-    ),
-    BirEntryModel(
-      id: 'bir-006',
-      bookType: 'GL',
-      entryDate: DateTime(2026, 6, 7),
-      accountTitle: 'Cash on Hand',
-      debit: 0.00,
-      credit: 450.00,
-      sourceRef: 'EXP-031',
-    ),
-  ];
-
-  final List<CapitalEntryModel> _capitalEntries = [
-    CapitalEntryModel(
-      id: 'cap-001',
-      entryDate: DateTime(2026, 1, 15),
-      entryType: 'contribution',
-      amount: 150000.00,
-      description: 'Owner Initial Capital Investment',
-    ),
-    CapitalEntryModel(
-      id: 'cap-002',
-      entryDate: DateTime(2026, 5, 10),
-      entryType: 'contribution',
-      amount: 50000.00,
-      description: 'Additional working capital for expansion',
-    ),
-    CapitalEntryModel(
-      id: 'cap-003',
-      entryDate: DateTime(2026, 6, 1),
-      entryType: 'withdrawal',
-      amount: 15000.00,
-      description: 'Owner Personal Drawing',
-    ),
-  ];
-
-  int _nextSiNumber = 1043;
-  int _nextNsiNumber = 218;
-  int _nextExpNumber = 33;
+  final List<RiceVariety> _riceVarieties = [];
+  final List<StockBatch> _stockBatches = [];
+  final List<SaleModel> _sales = [];
+  final List<ExpenseModel> _expenses = [];
+  final List<ConsignmentClient> _consignmentClients = [];
+  final List<VoidAuditModel> _voidAuditLogs = [];
+  final List<BirEntryModel> _birEntries = [];
+  final List<CapitalEntryModel> _capitalEntries = [];
 
   // GETTERS
   List<RiceVariety> getRiceVarieties() => List.unmodifiable(_riceVarieties);
@@ -410,21 +67,11 @@ class EjblRepository {
   List<CapitalEntryModel> getCapitalEntries() =>
       List.unmodifiable(_capitalEntries);
 
-  // Financial Summary
-  double get cashBoxBalance =>
-      isSupabaseConnected ? _liveCashBoxBalance : 12460.00;
-  double get gcashBalance =>
-      isSupabaseConnected ? _liveGcashBalance : 8940.00;
-  double get todaySalesTotal => isSupabaseConnected
-      ? _liveTodaySales
-      : _sales
-          .where((s) => !s.isVoided)
-          .fold(0.0, (sum, s) => sum + s.totalAmount);
-  double get todayExpensesTotal => isSupabaseConnected
-      ? _liveTodayExpenses
-      : _expenses
-          .where((e) => !e.isVoided)
-          .fold(0.0, (sum, e) => sum + e.amount);
+  // Financial Summary (live synced totals only)
+  double get cashBoxBalance => _liveCashBoxBalance;
+  double get gcashBalance => _liveGcashBalance;
+  double get todaySalesTotal => _liveTodaySales;
+  double get todayExpensesTotal => _liveTodayExpenses;
 
   List<Map<String, dynamic>> get suppliers => List.unmodifiable(_suppliers);
   Map<String, dynamic>? get latestReconciliation => _latestReconciliation == null
@@ -481,17 +128,16 @@ class EjblRepository {
     }
   }
 
-  Future<UserProfile> signIn(String email, String password) async {
+  void _requireLiveSession() {
     if (!isSupabaseConnected) {
-      final lower = email.toLowerCase();
-      if (lower.contains('helper') || lower.contains('staff')) {
-        switchRole(UserRole.staff);
-      } else if (lower.contains('manager')) {
-        switchRole(UserRole.manager);
-      } else {
-        switchRole(UserRole.admin);
-      }
-      return currentUser;
+      throw Exception('Your session has expired. Please sign in again.');
+    }
+  }
+
+  Future<UserProfile> signIn(String email, String password) async {
+    if (!isSupabaseConfigured) {
+      throw Exception(
+          'Backend connection is not configured. Please contact the store administrator.');
     }
 
     final backend = _backend!;
@@ -516,7 +162,7 @@ class EjblRepository {
   }
 
   Future<UserProfile?> restoreSession() async {
-    if (!isSupabaseConnected) return null;
+    if (!isSupabaseConfigured) return null;
     final backend = _backend!;
     final authUser = backend.currentUser;
     if (authUser == null) return null;
@@ -539,9 +185,24 @@ class EjblRepository {
   }
 
   Future<void> signOut() async {
-    if (isSupabaseConnected) {
+    if (isSupabaseConfigured) {
       await _backend!.signOut();
     }
+    _riceVarieties.clear();
+    _stockBatches.clear();
+    _suppliers.clear();
+    _sales.clear();
+    _expenses.clear();
+    _consignmentClients.clear();
+    _voidAuditLogs.clear();
+    _birEntries.clear();
+    _capitalEntries.clear();
+    _latestReconciliation = null;
+    _liveCashBoxBalance = 0.0;
+    _liveGcashBalance = 0.0;
+    _liveTodaySales = 0.0;
+    _liveTodayExpenses = 0.0;
+    currentUser = _emptyUserProfile();
   }
 
   Future<void> changePassword(String newPassword) async {
@@ -549,9 +210,16 @@ class EjblRepository {
     if (trimmed.length < 6) {
       throw Exception('Password must be at least 6 characters.');
     }
-    if (isSupabaseConnected) {
-      await _supabase!.auth.updateUser(UserAttributes(password: trimmed));
+    _requireLiveSession();
+    await _supabase!.auth.updateUser(UserAttributes(password: trimmed));
+  }
+
+  Future<void> sendPasswordResetEmail(String email) async {
+    if (!isSupabaseConfigured) {
+      throw Exception(
+          'Backend connection is not configured. Please contact the store administrator.');
     }
+    await _supabase!.auth.resetPasswordForEmail(email.trim().toLowerCase());
   }
 
   Future<void> syncFromSupabase() async {
@@ -852,39 +520,6 @@ class EjblRepository {
     }
   }
 
-  // SWITCH USER ROLE (For demo and testing RBAC when offline)
-  void switchRole(UserRole role) {
-    switch (role) {
-      case UserRole.staff:
-        currentUser = UserProfile(
-          id: 'usr-staff-01',
-          fullName: 'Delivery Helper',
-          role: UserRole.staff,
-          email: 'helper@ejbl.ph',
-          phone: '+63 917 555 0186',
-        );
-        break;
-      case UserRole.manager:
-        currentUser = UserProfile(
-          id: 'usr-mgr-01',
-          fullName: 'Store Manager',
-          role: UserRole.manager,
-          email: 'manager@ejbl.ph',
-          phone: '+63 917 555 0186',
-        );
-        break;
-      case UserRole.admin:
-        currentUser = UserProfile(
-          id: 'usr-admin-01',
-          fullName: 'Business Owner',
-          role: UserRole.admin,
-          email: 'admin@ejbl.ph',
-          phone: '+63 917 555 0186',
-        );
-        break;
-    }
-  }
-
   // FIFO Stock Deduction Engine
   Future<SaleModel?> createSale({
     required String invoiceType,
@@ -896,243 +531,75 @@ class EjblRepository {
     String? consignmentClientId,
     String? refNo,
   }) async {
-    if (isSupabaseConnected) {
-      final dbFulfillment = _mapFulfillmentToDb(fulfillmentType);
-      final dbMethod = _mapPaymentMethodToDb(paymentMethod);
-      final rpcItems = <api.SaleItemInput>[];
-      double expectedTotal = deliveryFee;
+    _requireLiveSession();
 
-      for (final item in items) {
-        final riceId = item['rice_variety_id'] as String;
-        final unitLower = (item['unit'] as String).toLowerCase();
-        final dbUnit = unitLower == 'sack' ? 'SACK' : 'KG';
-        final qtyInput = (item['qty_input'] as num).toDouble();
-        final appliedPrice = (item['applied_price'] as num).toDouble();
-        final isOverridden = item['is_price_overridden'] as bool? ?? false;
-
-        final rice = _riceVarieties.firstWhere((r) => r.id == riceId);
-        final qtyKg = dbUnit == 'SACK' ? qtyInput * rice.sackWeightKg : qtyInput;
-
-        double? appliedPerKg;
-        double effectivePerKg;
-        if (isOverridden) {
-          effectivePerKg =
-              dbUnit == 'SACK' ? appliedPrice / rice.sackWeightKg : appliedPrice;
-          appliedPerKg = effectivePerKg;
-        } else {
-          if (dbUnit == 'SACK') {
-            final useWholesale = qtyInput >= 3 || dbFulfillment == 'pickup';
-            final sackPrice =
-                useWholesale ? rice.wholesaleSackPrice : rice.retailSackPrice;
-            effectivePerKg = sackPrice / rice.sackWeightKg;
-          } else {
-            effectivePerKg = rice.retailKgPrice;
-          }
-          appliedPerKg = null; // Let server compute exact guide price
-        }
-
-        expectedTotal +=
-            double.parse((qtyKg * effectivePerKg).toStringAsFixed(2));
-        rpcItems.add(api.SaleItemInput(
-          riceVarietyId: riceId,
-          qtyInput: qtyInput,
-          unit: dbUnit,
-          appliedPricePerKg: appliedPerKg,
-        ));
-      }
-
-      final payments = isConsignment
-          ? const <api.PaymentInput>[]
-          : [
-              api.PaymentInput(
-                method: dbMethod,
-                amount: double.parse(expectedTotal.toStringAsFixed(2)),
-                referenceNo: refNo,
-              ),
-            ];
-
-      final saleId = await _backend!.createSale(
-        saleDate: DateTime.now(),
-        invoiceType: invoiceType,
-        fulfillmentType: dbFulfillment,
-        deliveryFee: deliveryFee,
-        isConsignment: isConsignment,
-        consignmentClientId: isConsignment ? consignmentClientId : null,
-        items: rpcItems,
-        payments: payments,
-      );
-
-      await syncFromSupabase();
-      return _sales.where((s) => s.id == saleId).firstOrNull;
-    }
-
-    final invoiceNo = invoiceType == 'SI'
-        ? 'SI ${_nextSiNumber++}'
-        : 'NSI-${(_nextNsiNumber++).toString().padLeft(4, '0')}';
-
-    double totalAmount = deliveryFee;
-    double totalSubtotal = 0.0;
-    double totalCogs = 0.0;
-
-    final List<SaleItemModel> saleItems = [];
+    final dbFulfillment = _mapFulfillmentToDb(fulfillmentType);
+    final dbMethod = _mapPaymentMethodToDb(paymentMethod);
+    final rpcItems = <api.SaleItemInput>[];
+    double expectedTotal = deliveryFee;
 
     for (final item in items) {
       final riceId = item['rice_variety_id'] as String;
-      final unit = item['unit'] as String;
+      final unitLower = (item['unit'] as String).toLowerCase();
+      final dbUnit = unitLower == 'sack' ? 'SACK' : 'KG';
       final qtyInput = (item['qty_input'] as num).toDouble();
       final appliedPrice = (item['applied_price'] as num).toDouble();
       final isOverridden = item['is_price_overridden'] as bool? ?? false;
 
-      final riceIndex = _riceVarieties.indexWhere((r) => r.id == riceId);
-      if (riceIndex == -1) continue;
-      final rice = _riceVarieties[riceIndex];
+      final rice = _riceVarieties.firstWhere((r) => r.id == riceId);
+      final qtyKg = dbUnit == 'SACK' ? qtyInput * rice.sackWeightKg : qtyInput;
 
-      final totalKg = unit == 'sack' ? qtyInput * 25.0 : qtyInput;
-      final lineTotal =
-          unit == 'sack' ? qtyInput * appliedPrice : totalKg * appliedPrice;
-
-      // FIFO Allocation from stock batches
-      double neededKg = totalKg;
-      double itemCogs = 0.0;
-
-      for (int i = 0; i < _stockBatches.length; i++) {
-        final batch = _stockBatches[i];
-        if (batch.riceVarietyId == riceId && !batch.isDepleted) {
-          final deductKg =
-              neededKg > batch.remainingKg ? batch.remainingKg : neededKg;
-          final batchCogs = deductKg * batch.unitCostPerKg;
-
-          // Update batch remaining
-          _stockBatches[i] = StockBatch(
-            id: batch.id,
-            riceVarietyId: batch.riceVarietyId,
-            supplierId: batch.supplierId,
-            batchNo: batch.batchNo,
-            receivedDate: batch.receivedDate,
-            initialKg: batch.initialKg,
-            remainingKg: batch.remainingKg - deductKg,
-            unitCostPerKg: batch.unitCostPerKg,
-            expenseId: batch.expenseId,
-            status: (batch.remainingKg - deductKg <= 0) ? 'depleted' : 'active',
-          );
-
-          itemCogs += batchCogs;
-          neededKg -= deductKg;
-          if (neededKg <= 0) break;
+      double? appliedPerKg;
+      double effectivePerKg;
+      if (isOverridden) {
+        effectivePerKg =
+            dbUnit == 'SACK' ? appliedPrice / rice.sackWeightKg : appliedPrice;
+        appliedPerKg = effectivePerKg;
+      } else {
+        if (dbUnit == 'SACK') {
+          final useWholesale = qtyInput >= 3 || dbFulfillment == 'pickup';
+          final sackPrice =
+              useWholesale ? rice.wholesaleSackPrice : rice.retailSackPrice;
+          effectivePerKg = sackPrice / rice.sackWeightKg;
+        } else {
+          effectivePerKg = rice.retailKgPrice;
         }
+        appliedPerKg = null; // Let server compute exact guide price
       }
 
-      // Deduct total stock on rice variety
-      _riceVarieties[riceIndex] = rice.copyWith(
-        currentStockKg: (rice.currentStockKg - totalKg).clamp(0.0, 999999.0),
-      );
-
-      totalSubtotal += lineTotal;
-      totalCogs += itemCogs;
-
-      saleItems.add(SaleItemModel(
-        id: 'item-${DateTime.now().millisecondsSinceEpoch}-${saleItems.length}',
-        saleId: 'sale-temp',
-        riceVarietyId: rice.id,
-        riceVarietyCode: rice.code,
-        riceVarietyName: rice.name,
-        unit: unit,
+      expectedTotal +=
+          double.parse((qtyKg * effectivePerKg).toStringAsFixed(2));
+      rpcItems.add(api.SaleItemInput(
+        riceVarietyId: riceId,
         qtyInput: qtyInput,
-        totalKg: totalKg,
-        appliedPricePerKg: appliedPrice,
-        isPriceOverridden: isOverridden,
-        lineTotal: lineTotal,
-        itemCogs: itemCogs,
+        unit: dbUnit,
+        appliedPricePerKg: appliedPerKg,
       ));
     }
 
-    totalAmount += totalSubtotal;
+    final payments = isConsignment
+        ? const <api.PaymentInput>[]
+        : [
+            api.PaymentInput(
+              method: dbMethod,
+              amount: double.parse(expectedTotal.toStringAsFixed(2)),
+              referenceNo: refNo,
+            ),
+          ];
 
-    String? clientName;
-    if (isConsignment && consignmentClientId != null) {
-      final clientIndex =
-          _consignmentClients.indexWhere((c) => c.id == consignmentClientId);
-      if (clientIndex != -1) {
-        final client = _consignmentClients[clientIndex];
-        clientName = client.businessName;
-        _consignmentClients[clientIndex] = ConsignmentClient(
-          id: client.id,
-          businessName: client.businessName,
-          contactPerson: client.contactPerson,
-          contactInfo: client.contactInfo,
-          paymentTerms: client.paymentTerms,
-          totalBalance: client.totalBalance + totalAmount,
-        );
-      }
-    }
-
-    final newSale = SaleModel(
-      id: 'sale-${DateTime.now().millisecondsSinceEpoch}',
-      invoiceType: invoiceType,
-      invoiceNo: invoiceNo,
+    final saleId = await _backend!.createSale(
       saleDate: DateTime.now(),
-      fulfillmentType: fulfillmentType,
+      invoiceType: invoiceType,
+      fulfillmentType: dbFulfillment,
       deliveryFee: deliveryFee,
-      subtotal: totalSubtotal,
-      totalAmount: totalAmount,
-      totalCogs: totalCogs,
       isConsignment: isConsignment,
-      consignmentClientId: consignmentClientId,
-      consignmentClientName: clientName,
-      paymentMethod: paymentMethod,
-      paymentStatus: isConsignment ? 'unpaid' : 'paid',
-      status: 'active',
-      createdBy: currentUser.fullName,
-      items: saleItems,
+      consignmentClientId: isConsignment ? consignmentClientId : null,
+      items: rpcItems,
+      payments: payments,
     );
 
-    _sales.insert(0, newSale);
-
-    // Auto-post to BIR Books only for SI (receipted) sales
-    if (invoiceType == 'SI') {
-      if (!isConsignment) {
-        _birEntries.insert(
-          0,
-          BirEntryModel(
-            id: 'bir-${DateTime.now().millisecondsSinceEpoch}-1',
-            bookType: 'CRJ',
-            entryDate: DateTime.now(),
-            accountTitle:
-                paymentMethod == 'cash' ? 'Cash on Hand' : 'GCash/Bank',
-            debit: totalAmount,
-            credit: 0.00,
-            sourceRef: invoiceNo,
-          ),
-        );
-        _birEntries.insert(
-          0,
-          BirEntryModel(
-            id: 'bir-${DateTime.now().millisecondsSinceEpoch}-2',
-            bookType: 'GL',
-            entryDate: DateTime.now(),
-            accountTitle: 'Sales Revenue',
-            debit: 0.00,
-            credit: totalSubtotal,
-            sourceRef: invoiceNo,
-          ),
-        );
-      } else {
-        _birEntries.insert(
-          0,
-          BirEntryModel(
-            id: 'bir-${DateTime.now().millisecondsSinceEpoch}-3',
-            bookType: 'GJ',
-            entryDate: DateTime.now(),
-            accountTitle: 'Accounts Receivable - Consignment',
-            debit: totalAmount,
-            credit: 0.00,
-            sourceRef: invoiceNo,
-          ),
-        );
-      }
-    }
-
-    return newSale;
+    await syncFromSupabase();
+    return _sales.where((s) => s.id == saleId).firstOrNull;
   }
 
   // Create Expense
@@ -1144,50 +611,18 @@ class EjblRepository {
     String? invoiceNo,
     String? refNo,
   }) async {
-    if (isSupabaseConnected) {
-      final expId = await _backend!.recordExpense(
-        expenseDate: DateTime.now(),
-        invoiceNo: invoiceNo,
-        category: _mapExpenseCategoryToDb(category),
-        description: description,
-        paymentMethod: _mapPaymentMethodToDb(paymentMethod),
-        amount: amount,
-        referenceNo: refNo,
-      );
-      await syncFromSupabase();
-      return _expenses.where((e) => e.id == expId).firstOrNull;
-    }
-
-    final genInvoiceNo = invoiceNo ?? 'EXP-0${_nextExpNumber++}';
-    final expense = ExpenseModel(
-      id: 'exp-${DateTime.now().millisecondsSinceEpoch}',
+    _requireLiveSession();
+    final expId = await _backend!.recordExpense(
       expenseDate: DateTime.now(),
-      invoiceNo: genInvoiceNo,
-      category: category,
+      invoiceNo: invoiceNo,
+      category: _mapExpenseCategoryToDb(category),
       description: description,
-      paymentMethod: paymentMethod,
+      paymentMethod: _mapPaymentMethodToDb(paymentMethod),
       amount: amount,
-      status: 'active',
-      createdBy: currentUser.fullName,
+      referenceNo: refNo,
     );
-
-    _expenses.insert(0, expense);
-
-    // Post to CDJ
-    _birEntries.insert(
-      0,
-      BirEntryModel(
-        id: 'bir-${DateTime.now().millisecondsSinceEpoch}-4',
-        bookType: 'CDJ',
-        entryDate: DateTime.now(),
-        accountTitle: description,
-        debit: amount,
-        credit: 0.00,
-        sourceRef: genInvoiceNo,
-      ),
-    );
-
-    return expense;
+    await syncFromSupabase();
+    return _expenses.where((e) => e.id == expId).firstOrNull;
   }
 
   // Receive Stock Batch (FIFO intake + Auto COGS)
@@ -1199,68 +634,30 @@ class EjblRepository {
     required String paymentMethod,
     String? supplierInvoiceNo,
   }) async {
-    if (isSupabaseConnected) {
-      String? supplierId;
-      final match = _suppliers.where(
-        (s) =>
-            (s['name'] as String).toLowerCase() ==
-            supplierName.trim().toLowerCase(),
-      );
-      if (match.isNotEmpty) {
-        supplierId = match.first['id'] as String;
-      }
-
-      await _backend!.receiveStock(
-        riceVarietyId: riceVarietyId,
-        supplierId: supplierId,
-        receivedDate: DateTime.now(),
-        qtyKg: initialKg,
-        unitCostPerKg: unitCostPerKg,
-        paymentMethod: _mapPaymentMethodToDb(paymentMethod),
-        supplierInvoiceNo: supplierInvoiceNo,
-        notes: supplierId == null && supplierName.trim().isNotEmpty
-            ? 'Supplier: ${supplierName.trim()}'
-            : null,
-      );
-      await syncFromSupabase();
-      return;
+    _requireLiveSession();
+    String? supplierId;
+    final match = _suppliers.where(
+      (s) =>
+          (s['name'] as String).toLowerCase() ==
+          supplierName.trim().toLowerCase(),
+    );
+    if (match.isNotEmpty) {
+      supplierId = match.first['id'] as String;
     }
 
-    final riceIndex = _riceVarieties.indexWhere((r) => r.id == riceVarietyId);
-    if (riceIndex == -1) return;
-    final rice = _riceVarieties[riceIndex];
-
-    final totalCost = initialKg * unitCostPerKg;
-    final batchNo =
-        'BATCH-${DateTime.now().year}${DateTime.now().month.toString().padLeft(2, '0')}${DateTime.now().day.toString().padLeft(2, '0')}-${_stockBatches.length + 1}';
-
-    // 1. Auto-create COGS Expense
-    final expense = await createExpense(
-      category: 'COGS',
-      description:
-          'Restock: ${rice.name} ($initialKg kg @ ₱$unitCostPerKg/kg) from $supplierName',
-      paymentMethod: paymentMethod,
-      amount: totalCost,
-    );
-
-    // 2. Add Stock Batch
-    final batch = StockBatch(
-      id: 'batch-${DateTime.now().millisecondsSinceEpoch}',
+    await _backend!.receiveStock(
       riceVarietyId: riceVarietyId,
-      batchNo: batchNo,
+      supplierId: supplierId,
       receivedDate: DateTime.now(),
-      initialKg: initialKg,
-      remainingKg: initialKg,
+      qtyKg: initialKg,
       unitCostPerKg: unitCostPerKg,
-      expenseId: expense?.id,
-      status: 'active',
+      paymentMethod: _mapPaymentMethodToDb(paymentMethod),
+      supplierInvoiceNo: supplierInvoiceNo,
+      notes: supplierId == null && supplierName.trim().isNotEmpty
+          ? 'Supplier: ${supplierName.trim()}'
+          : null,
     );
-    _stockBatches.insert(0, batch);
-
-    // 3. Update Rice Variety currentStockKg
-    _riceVarieties[riceIndex] = rice.copyWith(
-      currentStockKg: rice.currentStockKg + initialKg,
-    );
+    await syncFromSupabase();
   }
 
   // Void Sale (Immutable Audit trail & inventory rollback)
@@ -1268,68 +665,14 @@ class EjblRepository {
     required String saleId,
     required String reason,
   }) async {
+    _requireLiveSession();
     if (!currentUser.canVoidTransactions) {
       throw Exception(
           'Unauthorized: Only Manager or Admin can void transactions.');
     }
 
-    if (isSupabaseConnected) {
-      await _backend!.voidSale(saleId: saleId, reason: reason);
-      await syncFromSupabase();
-      return true;
-    }
-
-    final index = _sales.indexWhere((s) => s.id == saleId);
-    if (index == -1) return false;
-    final sale = _sales[index];
-
-    // Audit Log Entry
-    _voidAuditLogs.insert(
-      0,
-      VoidAuditModel(
-        id: 'void-${DateTime.now().millisecondsSinceEpoch}',
-        recordType: 'sale',
-        recordId: sale.id,
-        originalSnapshot: sale.toJson(),
-        reason: reason,
-        voidedByName: currentUser.fullName,
-        voidedAt: DateTime.now(),
-      ),
-    );
-
-    // Restore Inventory to varieties
-    for (final item in sale.items) {
-      final riceIndex =
-          _riceVarieties.indexWhere((r) => r.id == item.riceVarietyId);
-      if (riceIndex != -1) {
-        final rice = _riceVarieties[riceIndex];
-        _riceVarieties[riceIndex] = rice.copyWith(
-          currentStockKg: rice.currentStockKg + item.totalKg,
-        );
-      }
-    }
-
-    // Mark as voided
-    _sales[index] = SaleModel(
-      id: sale.id,
-      invoiceType: sale.invoiceType,
-      invoiceNo: sale.invoiceNo,
-      saleDate: sale.saleDate,
-      fulfillmentType: sale.fulfillmentType,
-      deliveryFee: sale.deliveryFee,
-      subtotal: sale.subtotal,
-      totalAmount: sale.totalAmount,
-      totalCogs: sale.totalCogs,
-      isConsignment: sale.isConsignment,
-      consignmentClientId: sale.consignmentClientId,
-      consignmentClientName: sale.consignmentClientName,
-      paymentMethod: sale.paymentMethod,
-      paymentStatus: sale.paymentStatus,
-      status: 'voided',
-      createdBy: sale.createdBy,
-      items: sale.items,
-    );
-
+    await _backend!.voidSale(saleId: saleId, reason: reason);
+    await syncFromSupabase();
     return true;
   }
 
@@ -1337,16 +680,14 @@ class EjblRepository {
     required String expenseId,
     required String reason,
   }) async {
+    _requireLiveSession();
     if (!currentUser.canVoidTransactions) {
       throw Exception(
           'Unauthorized: Only Manager or Admin can void transactions.');
     }
-    if (isSupabaseConnected) {
-      await _backend!.voidExpense(expenseId: expenseId, reason: reason);
-      await syncFromSupabase();
-      return true;
-    }
-    return false;
+    await _backend!.voidExpense(expenseId: expenseId, reason: reason);
+    await syncFromSupabase();
+    return true;
   }
 
   // Add Rice Variety (Manager / Admin)
@@ -1359,6 +700,7 @@ class EjblRepository {
     required double wholesaleSackPrice,
     required double orderingPointKg,
   }) async {
+    _requireLiveSession();
     if (!currentUser.canReceiveStock) {
       throw Exception('Unauthorized to add rice varieties.');
     }
@@ -1369,41 +711,23 @@ class EjblRepository {
         ? double.parse((wholesaleSackPrice / sackWeightKg).toStringAsFixed(2))
         : 0.0;
 
-    if (isSupabaseConnected) {
-      final inserted = await _supabase!
-          .from('rice_varieties')
-          .insert({
-            'code': trimmedCode,
-            'name': trimmedName,
-            'sack_weight_kg': sackWeightKg,
-            'retail_kg_price': retailKgPrice,
-            'retail_sack_price': retailSackPrice,
-            'wholesale_sack_price': wholesaleSackPrice,
-            'wholesale_kg_price': wholesaleKgPrice,
-            'ordering_point_kg': orderingPointKg,
-            'is_active': true,
-          })
-          .select()
-          .single();
-      await syncFromSupabase();
-      return RiceVariety.fromJson(inserted);
-    }
-
-    final newVariety = RiceVariety(
-      id: 'rice-${DateTime.now().millisecondsSinceEpoch}',
-      code: trimmedCode,
-      name: trimmedName,
-      sackWeightKg: sackWeightKg,
-      retailKgPrice: retailKgPrice,
-      retailSackPrice: retailSackPrice,
-      wholesaleSackPrice: wholesaleSackPrice,
-      wholesaleKgPrice: wholesaleKgPrice,
-      orderingPointKg: orderingPointKg,
-      currentStockKg: 0.0,
-      isActive: true,
-    );
-    _riceVarieties.add(newVariety);
-    return newVariety;
+    final inserted = await _supabase!
+        .from('rice_varieties')
+        .insert({
+          'code': trimmedCode,
+          'name': trimmedName,
+          'sack_weight_kg': sackWeightKg,
+          'retail_kg_price': retailKgPrice,
+          'retail_sack_price': retailSackPrice,
+          'wholesale_sack_price': wholesaleSackPrice,
+          'wholesale_kg_price': wholesaleKgPrice,
+          'ordering_point_kg': orderingPointKg,
+          'is_active': true,
+        })
+        .select()
+        .single();
+    await syncFromSupabase();
+    return RiceVariety.fromJson(inserted);
   }
 
   // Update Rice Prices (Manager / Admin)
@@ -1413,34 +737,22 @@ class EjblRepository {
     required double wholesaleSackPrice,
     required double orderingPointKg,
   }) async {
+    _requireLiveSession();
     if (!currentUser.canOverridePrice) {
       throw Exception('Unauthorized to edit rice prices.');
     }
 
-    if (isSupabaseConnected) {
-      final existing = _riceVarieties.firstWhere((r) => r.id == riceVarietyId);
-      final sackWt = existing.sackWeightKg > 0 ? existing.sackWeightKg : 25.0;
-      await _supabase!.from('rice_varieties').update({
-        'retail_kg_price': retailKgPrice,
-        'wholesale_sack_price': wholesaleSackPrice,
-        'wholesale_kg_price':
-            double.parse((wholesaleSackPrice / sackWt).toStringAsFixed(2)),
-        'ordering_point_kg': orderingPointKg,
-        'updated_at': DateTime.now().toUtc().toIso8601String(),
-      }).eq('id', riceVarietyId);
-      await syncFromSupabase();
-      return;
-    }
-
-    final index = _riceVarieties.indexWhere((r) => r.id == riceVarietyId);
-    if (index != -1) {
-      final rice = _riceVarieties[index];
-      _riceVarieties[index] = rice.copyWith(
-        retailKgPrice: retailKgPrice,
-        wholesaleSackPrice: wholesaleSackPrice,
-        orderingPointKg: orderingPointKg,
-      );
-    }
+    final existing = _riceVarieties.firstWhere((r) => r.id == riceVarietyId);
+    final sackWt = existing.sackWeightKg > 0 ? existing.sackWeightKg : 25.0;
+    await _supabase!.from('rice_varieties').update({
+      'retail_kg_price': retailKgPrice,
+      'wholesale_sack_price': wholesaleSackPrice,
+      'wholesale_kg_price':
+          double.parse((wholesaleSackPrice / sackWt).toStringAsFixed(2)),
+      'ordering_point_kg': orderingPointKg,
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    }).eq('id', riceVarietyId);
+    await syncFromSupabase();
   }
 
   // Add Consignment Client (for clients not yet in the list)
@@ -1449,38 +761,25 @@ class EjblRepository {
     String contactPerson = '',
     String phone = '',
   }) async {
+    _requireLiveSession();
     final trimmedName = businessName.trim();
     if (trimmedName.isEmpty) {
       throw Exception('Client / business name is required.');
     }
 
-    if (isSupabaseConnected) {
-      final inserted = await _supabase!
-          .from('consignment_clients')
-          .insert({
-            'business_name': trimmedName,
-            'contact_info': phone.trim().isEmpty ? null : phone.trim(),
-            'payment_schedule': 'Every Sunday',
-            'notes': contactPerson.trim().isEmpty ? null : contactPerson.trim(),
-            'is_active': true,
-          })
-          .select()
-          .single();
-      await syncFromSupabase();
-      return ConsignmentClient.fromJson(inserted);
-    }
-
-    final client = ConsignmentClient(
-      id: 'cons-${DateTime.now().millisecondsSinceEpoch}',
-      businessName: trimmedName,
-      contactPerson:
-          contactPerson.trim().isEmpty ? trimmedName : contactPerson.trim(),
-      contactInfo: phone.trim(),
-      totalBalance: 0.0,
-      isActive: true,
-    );
-    _consignmentClients.add(client);
-    return client;
+    final inserted = await _supabase!
+        .from('consignment_clients')
+        .insert({
+          'business_name': trimmedName,
+          'contact_info': phone.trim().isEmpty ? null : phone.trim(),
+          'payment_schedule': 'Every Sunday',
+          'notes': contactPerson.trim().isEmpty ? null : contactPerson.trim(),
+          'is_active': true,
+        })
+        .select()
+        .single();
+    await syncFromSupabase();
+    return ConsignmentClient.fromJson(inserted);
   }
 
   // Consignment Payment Collection
@@ -1490,67 +789,38 @@ class EjblRepository {
     required String paymentMethod,
     required String refNo,
   }) async {
-    if (isSupabaseConnected) {
-      final openSales = _sales
-          .where((s) =>
-              !s.isVoided &&
-              s.isConsignment &&
-              s.consignmentClientId == clientId &&
-              s.remainingBalance > 0)
-          .toList()
-        ..sort((a, b) => a.saleDate.compareTo(b.saleDate));
+    _requireLiveSession();
+    final openSales = _sales
+        .where((s) =>
+            !s.isVoided &&
+            s.isConsignment &&
+            s.consignmentClientId == clientId &&
+            s.remainingBalance > 0)
+        .toList()
+      ..sort((a, b) => a.saleDate.compareTo(b.saleDate));
 
-      if (openSales.isEmpty) {
-        throw Exception('No open consignment sales found for this client.');
-      }
-
-      double remainingToApply = amount;
-      final dbMethod = _mapPaymentMethodToDb(paymentMethod);
-      for (final sale in openSales) {
-        if (remainingToApply <= 0) break;
-        final chunk = remainingToApply > sale.remainingBalance
-            ? sale.remainingBalance
-            : remainingToApply;
-        await _backend!.recordConsignmentPayment(
-          saleId: sale.id,
-          paymentDate: DateTime.now(),
-          method: dbMethod,
-          amount: double.parse(chunk.toStringAsFixed(2)),
-          referenceNo: refNo,
-        );
-        remainingToApply -= chunk;
-      }
-
-      await syncFromSupabase();
-      return;
+    if (openSales.isEmpty) {
+      throw Exception('No open consignment sales found for this client.');
     }
 
-    final clientIndex = _consignmentClients.indexWhere((c) => c.id == clientId);
-    if (clientIndex == -1) return;
-    final client = _consignmentClients[clientIndex];
+    double remainingToApply = amount;
+    final dbMethod = _mapPaymentMethodToDb(paymentMethod);
+    for (final sale in openSales) {
+      if (remainingToApply <= 0) break;
+      final chunk = remainingToApply > sale.remainingBalance
+          ? sale.remainingBalance
+          : remainingToApply;
+      await _backend!.recordConsignmentPayment(
+        saleId: sale.id,
+        paymentDate: DateTime.now(),
+        method: dbMethod,
+        amount: double.parse(chunk.toStringAsFixed(2)),
+        referenceNo: refNo,
+      );
+      remainingToApply -= chunk;
+    }
 
-    _consignmentClients[clientIndex] = ConsignmentClient(
-      id: client.id,
-      businessName: client.businessName,
-      contactPerson: client.contactPerson,
-      contactInfo: client.contactInfo,
-      paymentTerms: client.paymentTerms,
-      totalBalance: (client.totalBalance - amount).clamp(0.0, 999999.0),
-    );
-
-    // Auto-post to CRJ
-    _birEntries.insert(
-      0,
-      BirEntryModel(
-        id: 'bir-${DateTime.now().millisecondsSinceEpoch}-5',
-        bookType: 'CRJ',
-        entryDate: DateTime.now(),
-        accountTitle: 'Accounts Receivable Collection - ${client.businessName}',
-        debit: amount,
-        credit: 0.00,
-        sourceRef: refNo,
-      ),
-    );
+    await syncFromSupabase();
   }
 
   // Capital Entry
@@ -1559,45 +829,32 @@ class EjblRepository {
     required double amount,
     required String description,
   }) async {
+    _requireLiveSession();
     if (!currentUser.canAccessCapital) {
       throw Exception('Unauthorized to access Capital.');
     }
 
-    if (isSupabaseConnected) {
-      if (entryType == 'withdrawal') {
-        await _backend!.recordExpense(
-          expenseDate: DateTime.now(),
-          category: 'PERSONAL_WITHDRAWAL',
-          description: description,
-          paymentMethod: 'cash',
-          amount: amount,
-        );
-      } else {
-        final dbType = entryType == 'opening_capital'
-            ? 'opening_capital'
-            : 'owner_contribution';
-        await _backend!.recordCapitalEntry(
-          entryDate: DateTime.now(),
-          entryType: dbType,
-          amount: amount,
-          description: description,
-          paymentMethod: 'cash',
-        );
-      }
-      await syncFromSupabase();
-      return;
-    }
-
-    _capitalEntries.insert(
-      0,
-      CapitalEntryModel(
-        id: 'cap-${DateTime.now().millisecondsSinceEpoch}',
+    if (entryType == 'withdrawal') {
+      await _backend!.recordExpense(
+        expenseDate: DateTime.now(),
+        category: 'PERSONAL_WITHDRAWAL',
+        description: description,
+        paymentMethod: 'cash',
+        amount: amount,
+      );
+    } else {
+      final dbType = entryType == 'opening_capital'
+          ? 'opening_capital'
+          : 'owner_contribution';
+      await _backend!.recordCapitalEntry(
         entryDate: DateTime.now(),
-        entryType: entryType,
+        entryType: dbType,
         amount: amount,
         description: description,
-      ),
-    );
+        paymentMethod: 'cash',
+      );
+    }
+    await syncFromSupabase();
   }
 
   // Daily Cash Reconciliation (daily_cash_reconciliations)
@@ -1608,7 +865,10 @@ class EjblRepository {
     double? countedOnline,
     String? notes,
   }) async {
-    if (!isSupabaseConnected || !currentUser.isAdmin) return;
+    _requireLiveSession();
+    if (!currentUser.isAdmin) {
+      throw Exception('Unauthorized to record daily cash reconciliation.');
+    }
     final today = DateFormat('yyyy-MM-dd').format(DateTime.now());
     final onlineExp = expectedOnline ?? _liveGcashBalance;
     final onlineCnt = countedOnline ?? onlineExp;

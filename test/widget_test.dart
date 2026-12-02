@@ -5,7 +5,8 @@ import 'package:ejbl_bigasan/main.dart';
 import 'package:ejbl_bigasan/features/auth/login_screen.dart';
 
 void main() {
-  testWidgets('Quick demo login enters app directly and header/log work',
+  testWidgets(
+      'Login screen enforces Supabase auth and exposes zero demo shortcuts',
       (WidgetTester tester) async {
     await tester.pumpWidget(
       const ProviderScope(
@@ -14,49 +15,38 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // 1. Verify app starts at LoginScreen
+    // 1. App starts locked on LoginScreen
     expect(find.byType(LoginScreen), findsOneWidget);
     expect(find.text('Welcome back'), findsOneWidget);
     expect(find.text('Sign in →'), findsOneWidget);
+    expect(find.text('Authorized EJBL personnel only'), findsOneWidget);
 
-    // 2. Tap Quick demo access ("Manager") -> directly enters MainShellScreen
-    await tester.ensureVisible(find.text('Manager'));
+    // 2. Demo access and offline role switching must NOT exist
+    expect(find.text('Quick demo access'), findsNothing);
+    expect(find.text('Opens account instantly'), findsNothing);
+    expect(find.byType(MainShellScreen), findsNothing);
+
+    // 3. Empty submit triggers email validation
+    await tester.ensureVisible(find.text('Sign in →'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Manager'));
+    await tester.tap(find.text('Sign in →'));
+    await tester.pumpAndSettle();
+    expect(find.text('Email address is required.'), findsOneWidget);
+
+    // 4. Valid credentials without configured Supabase stay blocked on LoginScreen
+    final fields = find.byType(TextField);
+    expect(fields, findsNWidgets(2));
+    await tester.enterText(fields.at(0), 'admin@ejblbigasan.com');
+    await tester.enterText(fields.at(1), 'SecurePass123!');
+    await tester.tap(find.text('Sign in →'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(MainShellScreen), findsOneWidget);
-
-    // 3. Header must show ONLY "EJBL BIGASAN" and NOT "Daily Log"
-    expect(find.text('EJBL BIGASAN'), findsOneWidget);
-    expect(find.text('Daily Log'), findsNothing);
-
-    // 4. Add Expenses tab works
-    await tester.ensureVisible(find.text('Add Expenses'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Add Expenses'));
-    await tester.pumpAndSettle();
-    expect(find.text('Save expense'), findsOneWidget);
-
-    // 5. Others payment option shows sub-options
-    await tester.ensureVisible(find.text('Others'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Others'));
-    await tester.pumpAndSettle();
-    expect(find.text('Bank Transfer'), findsOneWidget);
-
-    // 6. Switch back to Add Sales and check Consignment "Other" option
-    await tester.ensureVisible(find.text('Add Sales'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Add Sales'));
-    await tester.pumpAndSettle();
-    expect(find.text('Save sale'), findsOneWidget);
-
-    // 7. 3-dots PopupMenuButton opens menu
-    await tester.ensureVisible(find.byIcon(Icons.more_horiz_rounded));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.more_horiz_rounded));
-    await tester.pumpAndSettle();
-    expect(find.text('View all transactions'), findsWidgets);
+    expect(
+      find.text(
+        'Unable to connect to EJBL server (missing backend configuration). Contact the administrator.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.byType(MainShellScreen), findsNothing);
   });
 }

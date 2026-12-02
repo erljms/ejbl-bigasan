@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/input_validator.dart';
-import '../../models/user_profile.dart';
 import '../../providers/app_providers.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
@@ -24,7 +24,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _passwordController = TextEditingController();
   bool _obscurePassword = true;
   bool _isSubmitting = false;
-  UserRole? _selectedDemoRole;
   String? _errorMessage;
 
   @override
@@ -33,21 +32,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     _passwordController.dispose();
     super.dispose();
   }
-
-  void _handleQuickRoleSelect(UserRole role) {
-    setState(() {
-      _selectedDemoRole = role;
-      _errorMessage = null;
-    });
-    ref.read(currentUserProvider.notifier).switchRole(role);
-    widget.onLoginSuccess();
-  }
-
-  static final Map<String, Map<String, dynamic>> _registeredAccounts = {
-    'helper@ejblbigasan.com': {'password': 'staff123', 'role': UserRole.staff},
-    'manager@ejblbigasan.com': {'password': 'manager123', 'role': UserRole.manager},
-    'admin@ejblbigasan.com': {'password': 'admin123', 'role': UserRole.admin},
-  };
 
   String? _emailValidationError(String email) {
     if (email.isEmpty) return 'Email address is required.';
@@ -71,14 +55,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   void _showForgotPasswordDialog() {
     final emailCtrl = TextEditingController(text: _emailController.text.trim());
-    final codeCtrl = TextEditingController();
-    final newPwdCtrl = TextEditingController();
-    final confirmCtrl = TextEditingController();
-    int step = 1;
-    String? sentCode;
-    String? verifiedEmail;
+    bool isSending = false;
     String? dialogError;
-    String? infoMessage;
 
     showDialog(
       context: context,
@@ -91,61 +69,19 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (step == 1) ...[
-                Text(
-                  'Enter your registered email address. We will send a 6-digit confirmation code to verify your identity before changing your password.',
-                  style: GoogleFonts.dmSans(fontSize: 12, color: AppColors.muted),
+              Text(
+                'Enter your registered EJBL email address. We will send a password reset link if the account exists.',
+                style: GoogleFonts.dmSans(fontSize: 12, color: AppColors.muted),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: emailCtrl,
+                keyboardType: TextInputType.emailAddress,
+                decoration: const InputDecoration(
+                  labelText: 'Registered Email',
+                  hintText: 'e.g. admin@ejblbigasan.com',
                 ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: emailCtrl,
-                  keyboardType: TextInputType.emailAddress,
-                  decoration: const InputDecoration(
-                    labelText: 'Registered Email',
-                    hintText: 'e.g. admin@ejblbigasan.com',
-                  ),
-                ),
-              ] else ...[
-                if (infoMessage != null) ...[
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFE8F2E6),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      infoMessage!,
-                      style: GoogleFonts.dmSans(
-                        fontSize: 11,
-                        color: AppColors.greenDark,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                ],
-                TextField(
-                  controller: codeCtrl,
-                  keyboardType: TextInputType.number,
-                  maxLength: 6,
-                  decoration: const InputDecoration(
-                    labelText: '6-Digit Verification Code',
-                    counterText: '',
-                  ),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: newPwdCtrl,
-                  obscureText: true,
-                  decoration: const InputDecoration(labelText: 'New Password (min 6 chars)'),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: confirmCtrl,
-                  obscureText: true,
-                  decoration: const InputDecoration(labelText: 'Confirm New Password'),
-                ),
-              ],
+              ),
               if (dialogError != null) ...[
                 const SizedBox(height: 10),
                 Text(dialogError!,
@@ -155,81 +91,63 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           ),
           actions: [
             TextButton(
-              onPressed: () {
-                if (step == 2) {
-                  setDialogState(() {
-                    step = 1;
-                    dialogError = null;
-                  });
-                } else {
-                  Navigator.pop(ctx);
-                }
-              },
-              child: Text(step == 2 ? 'Back' : 'Cancel'),
+              onPressed: isSending ? null : () => Navigator.pop(ctx),
+              child: const Text('Cancel'),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(backgroundColor: AppColors.green),
-              onPressed: () {
-                if (step == 1) {
-                  final email = emailCtrl.text.trim().toLowerCase();
-                  final emailErr =
-        _emailValidationError(email) ?? InputValidator.validateEmail(email);
-                  if (emailErr != null) {
-                    setDialogState(() => dialogError = emailErr);
-                    return;
-                  }
-                  final acct = _registeredAccounts[email];
-                  if (acct == null) {
-                    setDialogState(() => dialogError =
-                        'We could not find an account associated with this email address.');
-                    return;
-                  }
-                  final generated =
-                      (100000 + (DateTime.now().millisecondsSinceEpoch % 900000))
-                          .toString();
-                  setDialogState(() {
-                    verifiedEmail = email;
-                    sentCode = generated;
-                    step = 2;
-                    dialogError = null;
-                    infoMessage =
-                        'Confirmation email sent to $email. Your 6-digit verification code is: $generated';
-                  });
-                  return;
-                }
-
-                final enteredCode = codeCtrl.text.trim();
-                final nw = newPwdCtrl.text.trim();
-                final cf = confirmCtrl.text.trim();
-                if (enteredCode.isEmpty || enteredCode != sentCode) {
-                  setDialogState(() => dialogError =
-                      'The verification code does not match the code sent to your email.');
-                  return;
-                }
-                if (nw.length < 6) {
-                  setDialogState(() =>
-                      dialogError = 'New password must be at least 6 characters.');
-                  return;
-                }
-                if (nw != cf) {
-                  setDialogState(() => dialogError = 'Passwords do not match.');
-                  return;
-                }
-                final acct = _registeredAccounts[verifiedEmail];
-                if (acct != null) {
-                  acct['password'] = nw;
-                }
-                Navigator.pop(ctx);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                        'Identity verified. Password updated for $verifiedEmail.'),
-                    backgroundColor: AppColors.green,
-                  ),
-                );
-              },
-              child: Text(step == 1 ? 'Send Code' : 'Confirm & Reset',
-                  style: const TextStyle(color: Colors.white)),
+              onPressed: isSending
+                  ? null
+                  : () async {
+                      final email = emailCtrl.text.trim().toLowerCase();
+                      final emailErr = _emailValidationError(email) ??
+                          InputValidator.validateEmail(email);
+                      if (emailErr != null) {
+                        setDialogState(() => dialogError = emailErr);
+                        return;
+                      }
+                      final repo = ref.read(ejblRepoProvider);
+                      if (!repo.isSupabaseConfigured) {
+                        setDialogState(() => dialogError =
+                            'Unable to connect to EJBL server (missing backend configuration). Contact the administrator.');
+                        return;
+                      }
+                      setDialogState(() {
+                        isSending = true;
+                        dialogError = null;
+                      });
+                      try {
+                        await repo.sendPasswordResetEmail(email);
+                        if (ctx.mounted) Navigator.pop(ctx);
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                'If an account exists for $email, a password reset link has been sent. Please check your inbox or contact the store administrator.',
+                              ),
+                              backgroundColor: AppColors.green,
+                            ),
+                          );
+                        }
+                      } catch (e) {
+                        setDialogState(() {
+                          isSending = false;
+                          dialogError =
+                              e.toString().replaceFirst('Exception: ', '');
+                        });
+                      }
+                    },
+              child: isSending
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Text('Send Reset Link',
+                      style: TextStyle(color: Colors.white)),
             ),
           ],
         ),
@@ -254,20 +172,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     }
 
     final repo = ref.read(ejblRepoProvider);
-    if (!repo.isSupabaseConnected) {
-      final account = _registeredAccounts[email];
-      if (account == null) {
-        setState(() => _errorMessage =
-            'We could not find an account associated with this email address. Please verify your email or contact your store administrator.');
-        return;
-      }
-      if (account['password'] != password) {
-        setState(() => _errorMessage =
-            'The password you entered does not match our records. Please try again or select Forgot password to reset it.');
-        return;
-      }
-      ref.read(currentUserProvider.notifier).switchRole(account['role'] as UserRole);
-      widget.onLoginSuccess();
+    if (!repo.isSupabaseConfigured) {
+      setState(() => _errorMessage =
+          'Unable to connect to EJBL server (missing backend configuration). Contact the administrator.');
       return;
     }
 
@@ -280,6 +187,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       await ref.read(currentUserProvider.notifier).signIn(email, password);
       if (mounted) {
         widget.onLoginSuccess();
+      }
+    } on AuthException catch (e) {
+      if (mounted) {
+        final msg = e.message.toLowerCase();
+        setState(() {
+          _errorMessage = (msg.contains('invalid login') ||
+                  msg.contains('invalid_credentials'))
+              ? 'Invalid email or password. Please try again.'
+              : e.message;
+        });
       }
     } catch (e) {
       if (mounted) {
@@ -433,52 +350,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     isLoading: _isSubmitting,
                     onPressed: _submitLogin,
                   ),
-                  const SizedBox(height: 22),
-                  // ── Quick demo access ─────────────────────────────────────
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF4F7F5),
-                      border: Border.all(color: const Color(0xFFE0E8E2)),
-                      borderRadius: BorderRadius.circular(13),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              'Quick demo access',
-                              style: GoogleFonts.dmSans(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.ink,
-                              ),
-                            ),
-                            Text(
-                              'Opens account instantly',
-                              style: GoogleFonts.dmSans(
-                                fontSize: 11,
-                                color: AppColors.muted,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 11),
-                        Row(
-                          children: [
-                            _buildDemoRoleTab('Staff', UserRole.staff),
-                            const SizedBox(width: 5),
-                            _buildDemoRoleTab('Manager', UserRole.manager),
-                            const SizedBox(width: 5),
-                            _buildDemoRoleTab('Owner', UserRole.admin),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 25),
+                  const SizedBox(height: 28),
                   // ── Secure note ───────────────────────────────────────────
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -505,31 +377,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   const SizedBox(height: 32),
                 ],
               ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildDemoRoleTab(String title, UserRole role) {
-    final isSelected = _selectedDemoRole == role;
-    return Expanded(
-      child: GestureDetector(
-        onTap: () => _handleQuickRoleSelect(role),
-        child: Container(
-          height: 38,
-          decoration: BoxDecoration(
-            color: isSelected ? Colors.white : Colors.transparent,
-            borderRadius: BorderRadius.circular(8),
-          ),
-          alignment: Alignment.center,
-          child: Text(
-            title,
-            style: GoogleFonts.dmSans(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: isSelected ? AppColors.green : AppColors.muted,
             ),
           ),
         ),
