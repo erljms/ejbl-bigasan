@@ -1,9 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../core/supabase/supabase_config.dart';
+import '../core/utils/fifo_insights.dart';
 import '../services/ejbl_repository.dart';
 import '../models/user_profile.dart';
 import '../models/rice_variety.dart';
+import '../models/stock_batch.dart';
 import '../models/sale_model.dart';
 import '../models/expense_model.dart';
 import '../models/consignment_client.dart';
@@ -113,6 +115,39 @@ final capitalEntriesProvider = Provider<List<CapitalEntryModel>>((ref) {
   ref.watch(appDataNotifierProvider);
   final repo = ref.watch(ejblRepoProvider);
   return repo.getCapitalEntries();
+});
+
+final activeStockBatchesProvider = Provider<List<StockBatch>>((ref) {
+  ref.watch(appDataNotifierProvider);
+  final repo = ref.watch(ejblRepoProvider);
+  return repo.getAllActiveStockBatches();
+});
+
+final varietyInsightsMapProvider = Provider<Map<String, VarietyInsight>>((ref) {
+  final varieties = ref.watch(riceVarietiesProvider);
+  final batches = ref.watch(activeStockBatchesProvider);
+  final sales = ref.watch(salesProvider);
+  return {
+    for (final v in varieties)
+      v.id: FifoInsightsCalculator.computeVarietyInsight(
+        variety: v,
+        activeBatches: batches,
+        sales: sales,
+      ),
+  };
+});
+
+final storeProfitInsightProvider = Provider<StoreProfitInsight>((ref) {
+  final varieties = ref.watch(riceVarietiesProvider);
+  final batches = ref.watch(activeStockBatchesProvider);
+  final sales = ref.watch(salesProvider);
+  final expenses = ref.watch(expensesProvider);
+  return FifoInsightsCalculator.computeStoreInsight(
+    varieties: varieties,
+    allActiveBatches: batches,
+    sales: sales,
+    expenses: expenses,
+  );
 });
 
 // Bottom Navigation Current Tab Index Provider

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/currency_formatter.dart';
+import '../../core/utils/fifo_insights.dart';
 import '../../core/utils/input_validator.dart';
 import '../../models/consignment_client.dart';
 import '../../models/expense_model.dart';
@@ -341,6 +342,9 @@ class _BusinessRecordsScreenState extends ConsumerState<BusinessRecordsScreen> {
     final gcashTotal = repo.gcashBalance;
     final todaySales = repo.todaySalesTotal;
     final todayExpenses = repo.todayExpensesTotal;
+    final cashDelta = repo.todayCashDelta;
+    final onlineDelta = repo.todayOnlineDelta;
+    final storeInsight = ref.watch(storeProfitInsightProvider);
 
     return Scaffold(
       appBar: const AppHeader(title: ''),
@@ -395,8 +399,9 @@ class _BusinessRecordsScreenState extends ConsumerState<BusinessRecordsScreen> {
                     child: _buildMetricCard(
                       title: 'Cash box balance',
                       value: CurrencyFormatter.format(expectedCashBox),
-                      delta: '-₱4,182 today',
-                      isPositive: false,
+                      delta:
+                          '${cashDelta >= 0 ? '+' : '-'}${CurrencyFormatter.format(cashDelta.abs())} today',
+                      isPositive: cashDelta >= 0,
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -404,8 +409,9 @@ class _BusinessRecordsScreenState extends ConsumerState<BusinessRecordsScreen> {
                     child: _buildMetricCard(
                       title: 'GCash / online',
                       value: CurrencyFormatter.format(gcashTotal),
-                      delta: '+₱1,630 today',
-                      isPositive: true,
+                      delta:
+                          '${onlineDelta >= 0 ? '+' : '-'}${CurrencyFormatter.format(onlineDelta.abs())} today',
+                      isPositive: onlineDelta >= 0,
                     ),
                   ),
                 ],
@@ -432,6 +438,8 @@ class _BusinessRecordsScreenState extends ConsumerState<BusinessRecordsScreen> {
                   ),
                 ],
               ),
+              const SizedBox(height: 14),
+              _buildProfitInsightsCard(storeInsight),
               const SizedBox(height: 20),
 
               // Today's Cashbook Card
@@ -881,6 +889,185 @@ class _BusinessRecordsScreenState extends ConsumerState<BusinessRecordsScreen> {
           const SizedBox(height: 6),
           if (isSelected)
             Container(height: 2, width: 40, color: AppColors.primaryDark),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildProfitInsightsCard(StoreProfitInsight insight) {
+    final hasAlerts = insight.lowMarginVarieties.isNotEmpty ||
+        insight.agingVarieties.isNotEmpty ||
+        insight.urgentRestockVarieties.isNotEmpty;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.cardBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'FIFO Profit & Decision Insights',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: AppColors.accentMint,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  '${insight.grossMarginPct.toStringAsFixed(1)}% margin',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.primaryDark,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'FIFO GROSS PROFIT',
+                      style: TextStyle(
+                        fontSize: 9,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      CurrencyFormatter.format(insight.grossProfit),
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: insight.grossProfit >= 0
+                            ? AppColors.successText
+                            : AppColors.dangerText,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'OPERATING OPEX',
+                      style: TextStyle(
+                        fontSize: 9,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      CurrencyFormatter.format(insight.operatingExpenses),
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'NET PROFIT',
+                      style: TextStyle(
+                        fontSize: 9,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      CurrencyFormatter.format(insight.netProfit),
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w900,
+                        color: insight.netProfit >= 0
+                            ? AppColors.primaryDark
+                            : AppColors.dangerText,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: hasAlerts ? AppColors.warningBg : AppColors.background,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color:
+                    hasAlerts ? AppColors.warningBorder : AppColors.cardBorder,
+              ),
+            ),
+            child: hasAlerts
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (insight.lowMarginVarieties.isNotEmpty)
+                        Text(
+                          '• Low margin (${insight.lowMarginVarieties.length}): ${insight.lowMarginVarieties.first.name} (${insight.lowMarginVarieties.first.retailMarginPct?.toStringAsFixed(1)}%, suggest ${CurrencyFormatter.format(insight.lowMarginVarieties.first.suggestedRetailKgPrice ?? 0)}/kg)',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.dangerText,
+                          ),
+                        ),
+                      if (insight.agingVarieties.isNotEmpty)
+                        Text(
+                          '• Aging stock (${insight.agingVarieties.length}): ${insight.agingVarieties.first.name} batch is ${insight.agingVarieties.first.oldestBatchAgeDays} days old',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.warningText,
+                          ),
+                        ),
+                      if (insight.urgentRestockVarieties.isNotEmpty)
+                        Text(
+                          '• Velocity reorder (${insight.urgentRestockVarieties.length}): ${insight.urgentRestockVarieties.first.name} ~${insight.urgentRestockVarieties.first.estimatedDaysLeft?.toStringAsFixed(1)}d left (restock ~${insight.urgentRestockVarieties.first.suggestedRestockSacks} sacks)',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                    ],
+                  )
+                : const Text(
+                    'All active FIFO batches are fresh and margins are healthy.',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+          ),
         ],
       ),
     );

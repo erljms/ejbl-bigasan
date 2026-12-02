@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/currency_formatter.dart';
+import '../../core/utils/fifo_insights.dart';
 import '../../core/utils/input_validator.dart';
 import '../../models/user_profile.dart';
 import '../../models/rice_variety.dart';
@@ -637,6 +638,11 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                   ...batches.asMap().entries.map((entry) {
                     final idx = entry.key;
                     final batch = entry.value;
+                    final ageDays = DateTime.now()
+                        .difference(batch.receivedDate)
+                        .inDays
+                        .clamp(0, 9999);
+                    final ageTier = classifyBatchAge(ageDays);
                     return Container(
                       margin: const EdgeInsets.only(bottom: 10),
                       padding: const EdgeInsets.all(12),
@@ -676,9 +682,16 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                                       fontWeight: FontWeight.bold),
                                 ),
                                 Text(
-                                  'Received: ${DateFormat('MMM dd, yyyy').format(batch.receivedDate)}',
-                                  style: const TextStyle(
-                                      fontSize: 11, color: AppColors.textMuted),
+                                  'Received: ${DateFormat('MMM dd, yyyy').format(batch.receivedDate)} · ${batchAgeLabel(ageDays)}',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: ageTier == BatchAgeTier.prioritySell
+                                        ? AppColors.dangerText
+                                        : ageTier == BatchAgeTier.aging
+                                            ? AppColors.warningText
+                                            : AppColors.textMuted,
+                                  ),
                                 ),
                               ],
                             ),
@@ -717,6 +730,8 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
     final user = ref.watch(currentUserProvider);
     final riceVarieties = ref.watch(riceVarietiesProvider);
     final lowStock = ref.watch(lowStockVarietiesProvider);
+    final varietyInsights = ref.watch(varietyInsightsMapProvider);
+    final storeInsight = ref.watch(storeProfitInsightProvider);
 
     final filteredProducts = riceVarieties.where((r) {
       return r.name.toLowerCase().contains(_searchQuery.toLowerCase()) ||
@@ -872,9 +887,78 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                 ),
               ),
 
+            // Aging & Margin Alert Banner (FIFO Rotation & Puhunan Guard)
+            if (storeInsight.agingVarieties.isNotEmpty ||
+                (user.canReceiveStock &&
+                    storeInsight.lowMarginVarieties.isNotEmpty))
+              Container(
+                margin: const EdgeInsets.only(bottom: 16),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: storeInsight.lowMarginVarieties.isNotEmpty &&
+                          user.canReceiveStock
+                      ? AppColors.dangerBg
+                      : AppColors.accentMint,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: storeInsight.lowMarginVarieties.isNotEmpty &&
+                            user.canReceiveStock
+                        ? AppColors.dangerText.withValues(alpha: 0.25)
+                        : AppColors.cardBorder,
+                  ),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.insights_rounded,
+                      size: 20,
+                      color: storeInsight.lowMarginVarieties.isNotEmpty &&
+                              user.canReceiveStock
+                          ? AppColors.dangerText
+                          : AppColors.primaryDark,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (storeInsight.agingVarieties.isNotEmpty)
+                            Text(
+                              'Batch rotation: ${storeInsight.agingVarieties.length} ${storeInsight.agingVarieties.length == 1 ? 'variety has' : 'varieties have'} stock aged 15+ days (oldest: ${storeInsight.agingVarieties.first.name}, ${storeInsight.agingVarieties.first.oldestBatchAgeDays}d).',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                          if (user.canReceiveStock &&
+                              storeInsight.lowMarginVarieties.isNotEmpty) ...[
+                            if (storeInsight.agingVarieties.isNotEmpty)
+                              const SizedBox(height: 4),
+                            Text(
+                              'Margin protector: ${storeInsight.lowMarginVarieties.first.name} margin is ${storeInsight.lowMarginVarieties.first.retailMarginPct?.toStringAsFixed(1)}% vs latest puhunan (suggest ${CurrencyFormatter.format(storeInsight.lowMarginVarieties.first.suggestedRetailKgPrice ?? 0)}/kg).',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.dangerText,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
             // PRODUCT LIST OR PRICE GUIDE
             if (_selectedTab == 0) ...[
-              ...filteredProducts.map((rice) => _buildProductCard(rice)),
+              ...filteredProducts.map((rice) => _buildProductCard(
+                    rice,
+                    varietyInsights[rice.id],
+                    user,
+                  )),
             ] else ...[
               _buildPriceGuideView(riceVarieties, user),
             ],
@@ -908,9 +992,15 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
     );
   }
 
-  Widget _buildProductCard(RiceVariety rice) {
+  Widget _buildProductCard(
+    RiceVariety rice,
+    VarietyInsight? insight,
+    UserProfile user,
+  ) {
     const maxRef = 200.0;
     final progress = (rice.currentStockKg / maxRef).clamp(0.05, 1.0);
+    final ageDays = insight?.oldestBatchAgeDays;
+    final ageTier = insight?.ageTier;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
@@ -960,23 +1050,53 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                   ),
                 ],
               ),
-              if (rice.isLowStock)
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: AppColors.warningBg,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: AppColors.warningBorder),
-                  ),
-                  child: const Text(
-                    'Reorder soon',
-                    style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.warningText),
-                  ),
-                ),
+              Wrap(
+                spacing: 6,
+                children: [
+                  if (ageDays != null && ageTier != null)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: ageTier == BatchAgeTier.prioritySell
+                            ? AppColors.dangerBg
+                            : ageTier == BatchAgeTier.aging
+                                ? AppColors.warningBg
+                                : AppColors.accentMint,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        batchAgeLabel(ageDays),
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          color: ageTier == BatchAgeTier.prioritySell
+                              ? AppColors.dangerText
+                              : ageTier == BatchAgeTier.aging
+                                  ? AppColors.warningText
+                                  : AppColors.primaryDark,
+                        ),
+                      ),
+                    ),
+                  if (rice.isLowStock)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: AppColors.warningBg,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: AppColors.warningBorder),
+                      ),
+                      child: const Text(
+                        'Reorder soon',
+                        style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.warningText),
+                      ),
+                    ),
+                ],
+              ),
             ],
           ),
           const SizedBox(height: 14),
@@ -1059,6 +1179,65 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
               ),
             ],
           ),
+          if (insight != null &&
+              (insight.estimatedDaysLeft != null ||
+                  (user.canReceiveStock &&
+                      insight.latestUnitCostPerKg != null))) ...[
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: (user.canReceiveStock && insight.isLowMargin)
+                    ? AppColors.dangerBg
+                    : AppColors.background,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: (user.canReceiveStock && insight.isLowMargin)
+                      ? AppColors.dangerText.withValues(alpha: 0.2)
+                      : AppColors.cardBorder,
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (insight.estimatedDaysLeft != null)
+                    Text(
+                      insight.suggestedRestockSacks > 0
+                          ? 'Forecast: ~${insight.estimatedDaysLeft!.toStringAsFixed(1)} days left · Restock ~${insight.suggestedRestockSacks} sacks'
+                          : 'Forecast: ~${insight.estimatedDaysLeft!.toStringAsFixed(1)} days of stock at ${insight.avgDailyKgSold.toStringAsFixed(1)} kg/day',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: insight.estimatedDaysLeft! < 7.0
+                            ? AppColors.warningText
+                            : AppColors.textSecondary,
+                      ),
+                    ),
+                  if (user.canReceiveStock &&
+                      insight.latestUnitCostPerKg != null) ...[
+                    if (insight.estimatedDaysLeft != null)
+                      const SizedBox(height: 2),
+                    Text(
+                      insight.isLowMargin
+                          ? 'Puhunan ${CurrencyFormatter.format(insight.latestUnitCostPerKg!)}/kg · Margin ${insight.retailMarginPct!.toStringAsFixed(1)}% · Suggest ${CurrencyFormatter.format(insight.suggestedRetailKgPrice ?? rice.retailKgPrice)}/kg'
+                          : insight.costDeltaPerKg != null &&
+                                  insight.costDeltaPerKg != 0
+                              ? 'Puhunan ${CurrencyFormatter.format(insight.latestUnitCostPerKg!)}/kg (${insight.costDeltaPerKg! > 0 ? '+' : ''}${CurrencyFormatter.format(insight.costDeltaPerKg!)}) · Margin ${insight.retailMarginPct!.toStringAsFixed(1)}%'
+                              : 'Puhunan ${CurrencyFormatter.format(insight.latestUnitCostPerKg!)}/kg · Margin ${insight.retailMarginPct!.toStringAsFixed(1)}%',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: insight.isLowMargin
+                            ? AppColors.dangerText
+                            : AppColors.primaryDark,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
 
           // View FIFO batches link

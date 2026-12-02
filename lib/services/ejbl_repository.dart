@@ -39,6 +39,8 @@ class EjblRepository {
   double _liveGcashBalance = 0.0;
   double _liveTodaySales = 0.0;
   double _liveTodayExpenses = 0.0;
+  double _liveTodayCashDelta = 0.0;
+  double _liveTodayOnlineDelta = 0.0;
 
   // Active Current User State (populated only after Supabase Auth)
   UserProfile currentUser = _emptyUserProfile();
@@ -54,6 +56,8 @@ class EjblRepository {
 
   // GETTERS
   List<RiceVariety> getRiceVarieties() => List.unmodifiable(_riceVarieties);
+  List<StockBatch> getAllActiveStockBatches() =>
+      _stockBatches.where((b) => !b.isDepleted).toList();
   List<StockBatch> getStockBatches(String riceVarietyId) => _stockBatches
       .where((b) => b.riceVarietyId == riceVarietyId && !b.isDepleted)
       .toList();
@@ -72,6 +76,8 @@ class EjblRepository {
   double get gcashBalance => _liveGcashBalance;
   double get todaySalesTotal => _liveTodaySales;
   double get todayExpensesTotal => _liveTodayExpenses;
+  double get todayCashDelta => _liveTodayCashDelta;
+  double get todayOnlineDelta => _liveTodayOnlineDelta;
 
   List<Map<String, dynamic>> get suppliers => List.unmodifiable(_suppliers);
   Map<String, dynamic>? get latestReconciliation => _latestReconciliation == null
@@ -202,6 +208,8 @@ class EjblRepository {
     _liveGcashBalance = 0.0;
     _liveTodaySales = 0.0;
     _liveTodayExpenses = 0.0;
+    _liveTodayCashDelta = 0.0;
+    _liveTodayOnlineDelta = 0.0;
     currentUser = _emptyUserProfile();
   }
 
@@ -432,21 +440,37 @@ class EjblRepository {
       final cashbookRows = await backend.getCashbookEntries(limit: 200);
       double cashIn = 0.0;
       double onlineIn = 0.0;
+      double todayCashIn = 0.0;
+      double todayOnlineIn = 0.0;
       for (final row in cashbookRows) {
-        cashIn += (row['cash_amount'] as num?)?.toDouble() ?? 0.0;
-        onlineIn += (row['online_amount'] as num?)?.toDouble() ?? 0.0;
+        final c = (row['cash_amount'] as num?)?.toDouble() ?? 0.0;
+        final o = (row['online_amount'] as num?)?.toDouble() ?? 0.0;
+        cashIn += c;
+        onlineIn += o;
+        final entryDate = (row['entry_date'] as String?) ?? '';
+        if (entryDate.startsWith(todayStr)) {
+          todayCashIn += c;
+          todayOnlineIn += o;
+        }
       }
       double cashOut = 0.0;
       double onlineOut = 0.0;
+      double todayCashOut = 0.0;
+      double todayOnlineOut = 0.0;
       for (final e in _expenses.where((e) => !e.isVoided)) {
+        final isToday = DateFormat('yyyy-MM-dd').format(e.expenseDate) == todayStr;
         if (e.paymentMethod == 'cash') {
           cashOut += e.amount;
+          if (isToday) todayCashOut += e.amount;
         } else {
           onlineOut += e.amount;
+          if (isToday) todayOnlineOut += e.amount;
         }
       }
       _liveCashBoxBalance = cashIn - cashOut;
       _liveGcashBalance = onlineIn - onlineOut;
+      _liveTodayCashDelta = todayCashIn - todayCashOut;
+      _liveTodayOnlineDelta = todayOnlineIn - todayOnlineOut;
 
       _latestReconciliation = await client
           .from('daily_cash_reconciliations')
@@ -457,6 +481,8 @@ class EjblRepository {
     } else {
       _liveCashBoxBalance = 0.0;
       _liveGcashBalance = 0.0;
+      _liveTodayCashDelta = 0.0;
+      _liveTodayOnlineDelta = 0.0;
       _latestReconciliation = null;
     }
 
