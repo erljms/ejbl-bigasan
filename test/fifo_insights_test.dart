@@ -280,5 +280,86 @@ void main() {
       expect(store.urgentRestockVarieties.length, 1);
       expect(store.lowMarginVarieties, isEmpty);
     });
+
+    test('includes sales 20 days ago in default 30-day rolling velocity and excludes >30d sales',
+        () {
+      final variety = makeVariety(
+        currentStockKg: 84.0,
+        orderingPointKg: 50.0,
+      );
+
+      final sale20DaysAgo = SaleModel(
+        id: 's-20d',
+        invoiceType: 'SI',
+        invoiceNo: 'SI 20',
+        saleDate: refNow.subtract(const Duration(days: 20)),
+        fulfillmentType: 'pickup',
+        subtotal: 5250,
+        totalAmount: 5250,
+        totalCogs: 4480,
+        paymentMethod: 'cash',
+        items: [
+          SaleItemModel(
+            id: 'i-20d',
+            saleId: 's-20d',
+            riceVarietyId: 'rice-bp',
+            riceVarietyCode: 'BP',
+            riceVarietyName: 'Buco Pandan',
+            unit: 'SACK',
+            qtyInput: 4.2,
+            totalKg: 105,
+            appliedPricePerKg: 50,
+            lineTotal: 5250,
+            itemCogs: 4480,
+          ),
+        ],
+      );
+
+      final sale40DaysAgo = SaleModel(
+        id: 's-40d',
+        invoiceType: 'SI',
+        invoiceNo: 'SI 40',
+        saleDate: refNow.subtract(const Duration(days: 40)),
+        fulfillmentType: 'pickup',
+        subtotal: 2500,
+        totalAmount: 2500,
+        totalCogs: 2100,
+        paymentMethod: 'cash',
+        items: [
+          SaleItemModel(
+            id: 'i-40d',
+            saleId: 's-40d',
+            riceVarietyId: 'rice-bp',
+            riceVarietyCode: 'BP',
+            riceVarietyName: 'Buco Pandan',
+            unit: 'SACK',
+            qtyInput: 2,
+            totalKg: 50,
+            appliedPricePerKg: 50,
+            lineTotal: 2500,
+            itemCogs: 2100,
+          ),
+        ],
+      );
+
+      final includedInsight = FifoInsightsCalculator.computeVarietyInsight(
+        variety: variety,
+        activeBatches: const [],
+        sales: [sale20DaysAgo],
+        now: refNow,
+      );
+      // span = 20 + 1 = 21 days -> 105 / 21 = 5.0 kg/day -> 84 / 5 = 16.8 days left
+      expect(includedInsight.avgDailyKgSold, closeTo(5.0, 0.01));
+      expect(includedInsight.estimatedDaysLeft, closeTo(16.8, 0.01));
+
+      final excludedInsight = FifoInsightsCalculator.computeVarietyInsight(
+        variety: variety,
+        activeBatches: const [],
+        sales: [sale40DaysAgo],
+        now: refNow,
+      );
+      expect(excludedInsight.avgDailyKgSold, 0.0);
+      expect(excludedInsight.estimatedDaysLeft, isNull);
+    });
   });
 }

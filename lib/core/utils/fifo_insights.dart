@@ -99,7 +99,7 @@ class FifoInsightsCalculator {
     required List<StockBatch> activeBatches,
     required List<SaleModel> sales,
     DateTime? now,
-    int windowDays = 14,
+    int windowDays = 30,
   }) {
     final refNow = now ?? DateTime.now();
 
