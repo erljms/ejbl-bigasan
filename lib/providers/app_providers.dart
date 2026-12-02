@@ -23,11 +23,6 @@ class CurrentUserNotifier extends StateNotifier<UserProfile> {
 
   CurrentUserNotifier(this._repo) : super(_repo.currentUser);
 
-  void switchRole(UserRole role) {
-    _repo.switchRole(role);
-    state = _repo.currentUser;
-  }
-
   Future<void> signIn(String email, String password) async {
     state = await _repo.signIn(email, password);
   }
@@ -43,6 +38,7 @@ class CurrentUserNotifier extends StateNotifier<UserProfile> {
 
   Future<void> signOut() async {
     await _repo.signOut();
+    state = _repo.currentUser;
   }
 
   Future<void> changePassword(String newPassword) async {

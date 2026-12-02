@@ -321,85 +321,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
   }
 
-  void _showRoleSwitchSheet() {
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Switch Active Role (RBAC Tester)',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 6),
-                const Text(
-                  'Test different permission tiers: Staff (Log & View stock), Manager (Voids & Stock intake), Owner (Full BIR & Capital).',
-                  style:
-                      TextStyle(fontSize: 12, color: AppColors.textSecondary),
-                ),
-                const SizedBox(height: 16),
-                ListTile(
-                  leading: const Icon(Icons.delivery_dining_rounded,
-                      color: AppColors.primaryDark),
-                  title: const Text('Staff (Delivery Helper)'),
-                  subtitle: const Text(
-                      'Add Sales & Expenses, View Inventory. No Records/BIR.'),
-                  onTap: () {
-                    ref
-                        .read(currentUserProvider.notifier)
-                        .switchRole(UserRole.staff);
-                    ref.read(bottomNavIndexProvider.notifier).state = 0;
-                    Navigator.pop(ctx);
-                  },
-                ),
-                ListTile(
-                  leading: const Icon(Icons.manage_accounts_rounded,
-                      color: AppColors.primaryDark),
-                  title: const Text('Manager'),
-                  subtitle: const Text(
-                      'Full Inventory, Void with Audit, Price overrides, View Records.'),
-                  onTap: () {
-                    ref
-                        .read(currentUserProvider.notifier)
-                        .switchRole(UserRole.manager);
-                    ref.read(bottomNavIndexProvider.notifier).state = 0;
-                    Navigator.pop(ctx);
-                  },
-                ),
-                ListTile(
-                  leading: const Icon(Icons.admin_panel_settings_rounded,
-                      color: AppColors.primaryDark),
-                  title: const Text('Admin / Business Owner'),
-                  subtitle: const Text(
-                      'Full access to all 4 BIR books, Capital, Void logs & PDF export.'),
-                  onTap: () {
-                    ref
-                        .read(currentUserProvider.notifier)
-                        .switchRole(UserRole.admin);
-                    ref.read(bottomNavIndexProvider.notifier).state = 0;
-                    Navigator.pop(ctx);
-                  },
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(currentUserProvider);
-    final isSupabaseLive = ref.watch(ejblRepoProvider).isSupabaseConnected;
 
     return Scaffold(
       appBar: const AppHeader(title: 'Profile'),
@@ -498,30 +422,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 ),
                 Row(
                   children: [
-                    if (!isSupabaseLive) ...[
-                      InkWell(
-                        onTap: _showRoleSwitchSheet,
-                        borderRadius: BorderRadius.circular(7),
-                        child: Container(
-                          height: 27,
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
-                          decoration: BoxDecoration(
-                            color: AppColors.greenTint,
-                            borderRadius: BorderRadius.circular(7),
-                          ),
-                          alignment: Alignment.center,
-                          child: const Text(
-                            'Switch Role',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.green,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                    ],
                     InkWell(
                       onTap: () => _showEditDetailsDialog(user),
                       borderRadius: BorderRadius.circular(7),
@@ -1128,12 +1028,6 @@ class _ArchiveScreenState extends ConsumerState<_ArchiveScreen> {
     final items = [
       ...inactiveProducts,
       ...voidedRecords,
-      if (inactiveProducts.isEmpty)
-        {
-          'type': 'Product',
-          'title': 'BR · Brown Rice',
-          'subtitle': '0 kg stock · ₱55.00/kg',
-        },
     ].where((item) {
       final matchesType = _filter == 'All' || item['type'] == _filter;
       final q = _search.toLowerCase();
