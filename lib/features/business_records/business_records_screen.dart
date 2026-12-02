@@ -7,6 +7,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/utils/currency_formatter.dart';
 import '../../core/utils/input_validator.dart';
 import '../../models/consignment_client.dart';
+import '../../models/expense_model.dart';
 import '../../providers/app_providers.dart';
 import '../../widgets/app_header.dart';
 
@@ -231,6 +232,100 @@ class _BusinessRecordsScreenState extends ConsumerState<BusinessRecordsScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  void _showVoidExpenseDialog(ExpenseModel exp) {
+    final reasonController = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (ctx) {
+        return AlertDialog(
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          title: Text('Void ${exp.category} Expense',
+              style:
+                  const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'This will reverse the cashbook & BIR CDJ/GL entries and create an immutable audit record visible to the Business Owner.',
+                style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'Reason for cancellation (Required):',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 6),
+              TextField(
+                controller: reasonController,
+                decoration: const InputDecoration(
+                  hintText: 'e.g. Duplicate entry or cancelled delivery',
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel',
+                  style: TextStyle(color: AppColors.textSecondary)),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.dangerText,
+                minimumSize: const Size(100, 42),
+              ),
+              onPressed: () async {
+                final reasonErr = InputValidator.validateText(
+                  reasonController.text,
+                  fieldName: 'Void reason',
+                  required: true,
+                  minLength: 5,
+                );
+                if (reasonErr != null) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(reasonErr),
+                      backgroundColor: AppColors.dangerText,
+                    ),
+                  );
+                  return;
+                }
+                Navigator.pop(ctx);
+                final repo = ref.read(ejblRepoProvider);
+                try {
+                  await repo.voidExpense(
+                    expenseId: exp.id,
+                    reason: reasonController.text.trim(),
+                  );
+                  ref.read(appDataNotifierProvider.notifier).refresh();
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                          '${exp.description} voided and retained in Audit Log.'),
+                      backgroundColor: AppColors.dangerText,
+                    ),
+                  );
+                } catch (e) {
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(e.toString().replaceFirst('Exception: ', '')),
+                      backgroundColor: AppColors.dangerText,
+                    ),
+                  );
+                }
+              },
+              child: const Text('Confirm Void'),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -660,6 +755,9 @@ class _BusinessRecordsScreenState extends ConsumerState<BusinessRecordsScreen> {
             ] else ...[
               // EXPENSES LEDGER TAB
               ...expenses.map((e) {
+                final canVoidExpense = user.canVoidTransactions &&
+                    !e.isVoided &&
+                    e.category.toUpperCase() != 'COGS';
                 return Container(
                   margin: const EdgeInsets.only(bottom: 10),
                   padding: const EdgeInsets.all(14),
@@ -671,24 +769,87 @@ class _BusinessRecordsScreenState extends ConsumerState<BusinessRecordsScreen> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(e.description,
-                              style: const TextStyle(
-                                  fontSize: 14, fontWeight: FontWeight.w700)),
-                          Text(
-                              '${DateFormat('MMM dd, yyyy').format(e.expenseDate)} · ${e.category} · ${e.invoiceNo}',
-                              style: const TextStyle(
-                                  fontSize: 11, color: AppColors.textMuted)),
-                        ],
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    e.description,
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
+                                      decoration: e.isVoided
+                                          ? TextDecoration.lineThrough
+                                          : null,
+                                      color: e.isVoided
+                                          ? AppColors.textMuted
+                                          : AppColors.textPrimary,
+                                    ),
+                                  ),
+                                ),
+                                if (e.isVoided) ...[
+                                  const SizedBox(width: 6),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 8, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.redBg,
+                                      borderRadius: BorderRadius.circular(20),
+                                    ),
+                                    child: const Text(
+                                      'Voided',
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.red,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                            Text(
+                                '${DateFormat('MMM dd, yyyy').format(e.expenseDate)} · ${e.category} · ${e.invoiceNo}',
+                                style: const TextStyle(
+                                    fontSize: 11, color: AppColors.textMuted)),
+                          ],
+                        ),
                       ),
-                      Text(
-                        '-${CurrencyFormatter.format(e.amount)}',
-                        style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.dangerText),
+                      const SizedBox(width: 12),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            '-${CurrencyFormatter.format(e.amount)}',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                              decoration: e.isVoided
+                                  ? TextDecoration.lineThrough
+                                  : null,
+                              color: e.isVoided
+                                  ? AppColors.textMuted
+                                  : AppColors.dangerText,
+                            ),
+                          ),
+                          if (canVoidExpense)
+                            InkWell(
+                              onTap: () => _showVoidExpenseDialog(e),
+                              child: const Padding(
+                                padding: EdgeInsets.only(top: 4),
+                                child: Text(
+                                  'Void',
+                                  style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.dangerText),
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                     ],
                   ),

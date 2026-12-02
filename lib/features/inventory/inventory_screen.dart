@@ -531,7 +531,8 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                             paymentMethod: paymentMethod,
                           );
                           ref.read(appDataNotifierProvider.notifier).refresh();
-                          ScaffoldMessenger.of(context).showSnackBar(
+                          if (!mounted) return;
+                          ScaffoldMessenger.of(this.context).showSnackBar(
                             const SnackBar(
                               content: Text(
                                   'Stock received! FIFO batch created and COGS expense recorded.'),
@@ -539,7 +540,8 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                             ),
                           );
                         } catch (e) {
-                          ScaffoldMessenger.of(context).showSnackBar(
+                          if (!mounted) return;
+                          ScaffoldMessenger.of(this.context).showSnackBar(
                             SnackBar(
                               content: Text('Error receiving stock: $e'),
                               backgroundColor: AppColors.dangerText,
@@ -851,7 +853,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            '${lowStock.length} variety is running low',
+                            '${lowStock.length} ${lowStock.length == 1 ? 'variety is' : 'varieties are'} running low',
                             style: const TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w800,

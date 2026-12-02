@@ -390,6 +390,7 @@ class _DailyLogScreenState extends ConsumerState<DailyLogScreen> {
                     reason: reasonController.text.trim(),
                   );
                   ref.read(appDataNotifierProvider.notifier).refresh();
+                  if (!mounted) return;
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
                       content: Text(
@@ -398,8 +399,103 @@ class _DailyLogScreenState extends ConsumerState<DailyLogScreen> {
                     ),
                   );
                 } catch (e) {
+                  if (!mounted) return;
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(content: Text(e.toString())),
+                  );
+                }
+              },
+              child: const Text('Confirm Void'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  void _showVoidExpenseDialog(ExpenseModel exp) {
+    final reasonController = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (ctx) {
+        return AlertDialog(
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          title: Text('Void ${exp.category} Expense',
+              style:
+                  const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'This will reverse the cashbook & BIR CDJ/GL entries and create an immutable audit record visible to the Business Owner.',
+                style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'Reason for cancellation (Required):',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 6),
+              TextField(
+                controller: reasonController,
+                decoration: const InputDecoration(
+                  hintText: 'e.g. Duplicate entry or cancelled delivery',
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel',
+                  style: TextStyle(color: AppColors.textSecondary)),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.dangerText,
+                minimumSize: const Size(100, 42),
+              ),
+              onPressed: () async {
+                final reasonErr = InputValidator.validateText(
+                  reasonController.text,
+                  fieldName: 'Void reason',
+                  required: true,
+                  minLength: 5,
+                );
+                if (reasonErr != null) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(reasonErr),
+                      backgroundColor: AppColors.dangerText,
+                    ),
+                  );
+                  return;
+                }
+                Navigator.pop(ctx);
+                final repo = ref.read(ejblRepoProvider);
+                try {
+                  await repo.voidExpense(
+                    expenseId: exp.id,
+                    reason: reasonController.text.trim(),
+                  );
+                  ref.read(appDataNotifierProvider.notifier).refresh();
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                          '${exp.description} voided and retained in Audit Log.'),
+                      backgroundColor: AppColors.dangerText,
+                    ),
+                  );
+                } catch (e) {
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(e.toString().replaceFirst('Exception: ', '')),
+                      backgroundColor: AppColors.dangerText,
+                    ),
                   );
                 }
               },
@@ -1282,6 +1378,7 @@ class _DailyLogScreenState extends ConsumerState<DailyLogScreen> {
                                 builder: (_) => _AllTransactionsScreen(
                                   initialTab: _logSubTab == 2 ? 0 : _logSubTab,
                                   onVoidSale: _showVoidDialog,
+                                  onVoidExpense: _showVoidExpenseDialog,
                                 ),
                               ),
                             );
@@ -1459,7 +1556,7 @@ class _DailyLogScreenState extends ConsumerState<DailyLogScreen> {
                         .map((sale) => _buildSaleListItem(sale, user)),
                   ] else if (_logSubTab == 1) ...[
                     ...filteredExpenses
-                        .map((exp) => _buildExpenseListItem(exp)),
+                        .map((exp) => _buildExpenseListItem(exp, user)),
                   ] else ...[
                     Container(
                       width: double.infinity,
@@ -1640,6 +1737,7 @@ class _DailyLogScreenState extends ConsumerState<DailyLogScreen> {
                             builder: (_) => _AllTransactionsScreen(
                               initialTab: _logSubTab,
                               onVoidSale: _showVoidDialog,
+                              onVoidExpense: _showVoidExpenseDialog,
                             ),
                           ),
                         );
@@ -2095,7 +2193,10 @@ class _DailyLogScreenState extends ConsumerState<DailyLogScreen> {
     );
   }
 
-  Widget _buildExpenseListItem(ExpenseModel exp) {
+  Widget _buildExpenseListItem(ExpenseModel exp, UserProfile user) {
+    final canVoidExpense = user.canVoidTransactions &&
+        !exp.isVoided &&
+        exp.category.toUpperCase() != 'COGS';
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.symmetric(vertical: 8),
@@ -2108,21 +2209,55 @@ class _DailyLogScreenState extends ConsumerState<DailyLogScreen> {
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: AppColors.dangerBg,
+              color: exp.isVoided ? AppColors.background : AppColors.dangerBg,
               borderRadius: BorderRadius.circular(8),
             ),
-            child: const Icon(Icons.arrow_downward_rounded,
-                size: 16, color: AppColors.dangerText),
+            child: Icon(Icons.arrow_downward_rounded,
+                size: 16,
+                color:
+                    exp.isVoided ? AppColors.textMuted : AppColors.dangerText),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  exp.description,
-                  style: const TextStyle(
-                      fontSize: 13, fontWeight: FontWeight.w700),
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        exp.description,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          decoration:
+                              exp.isVoided ? TextDecoration.lineThrough : null,
+                          color: exp.isVoided
+                              ? AppColors.textMuted
+                              : AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                    if (exp.isVoided) ...[
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: AppColors.redBg,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: const Text(
+                          'Voided',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.red,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
                 Text(
                   '${exp.invoiceNo} · ${exp.category}',
@@ -2132,13 +2267,34 @@ class _DailyLogScreenState extends ConsumerState<DailyLogScreen> {
               ],
             ),
           ),
-          Text(
-            '-${CurrencyFormatter.format(exp.amount)}',
-            style: const TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w800,
-              color: AppColors.dangerText,
-            ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                '-${CurrencyFormatter.format(exp.amount)}',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                  decoration: exp.isVoided ? TextDecoration.lineThrough : null,
+                  color:
+                      exp.isVoided ? AppColors.textMuted : AppColors.dangerText,
+                ),
+              ),
+              if (canVoidExpense)
+                InkWell(
+                  onTap: () => _showVoidExpenseDialog(exp),
+                  child: const Padding(
+                    padding: EdgeInsets.only(top: 4),
+                    child: Text(
+                      'Void',
+                      style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.dangerText),
+                    ),
+                  ),
+                ),
+            ],
           ),
         ],
       ),
@@ -2149,10 +2305,12 @@ class _DailyLogScreenState extends ConsumerState<DailyLogScreen> {
 class _AllTransactionsScreen extends ConsumerStatefulWidget {
   final int initialTab;
   final void Function(SaleModel sale) onVoidSale;
+  final void Function(ExpenseModel exp) onVoidExpense;
 
   const _AllTransactionsScreen({
     required this.initialTab,
     required this.onVoidSale,
+    required this.onVoidExpense,
   });
 
   @override
@@ -2394,6 +2552,9 @@ class _AllTransactionsScreenState
                         itemCount: filteredExpenses.length,
                         itemBuilder: (ctx, idx) {
                           final exp = filteredExpenses[idx];
+                          final canVoidExpense = user.canVoidTransactions &&
+                              !exp.isVoided &&
+                              exp.category.toUpperCase() != 'COGS';
                           return Container(
                             margin: const EdgeInsets.only(bottom: 10),
                             padding: const EdgeInsets.all(12),
@@ -2407,13 +2568,17 @@ class _AllTransactionsScreenState
                                 Container(
                                   padding: const EdgeInsets.all(8),
                                   decoration: BoxDecoration(
-                                    color: AppColors.dangerBg,
+                                    color: exp.isVoided
+                                        ? AppColors.background
+                                        : AppColors.dangerBg,
                                     borderRadius: BorderRadius.circular(8),
                                   ),
-                                  child: const Icon(
+                                  child: Icon(
                                       Icons.arrow_downward_rounded,
                                       size: 16,
-                                      color: AppColors.dangerText),
+                                      color: exp.isVoided
+                                          ? AppColors.textMuted
+                                          : AppColors.dangerText),
                                 ),
                                 const SizedBox(width: 12),
                                 Expanded(
@@ -2421,11 +2586,46 @@ class _AllTransactionsScreenState
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      Text(
-                                        exp.description,
-                                        style: const TextStyle(
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w700),
+                                      Row(
+                                        children: [
+                                          Flexible(
+                                            child: Text(
+                                              exp.description,
+                                              style: TextStyle(
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.w700,
+                                                decoration: exp.isVoided
+                                                    ? TextDecoration.lineThrough
+                                                    : null,
+                                                color: exp.isVoided
+                                                    ? AppColors.textMuted
+                                                    : AppColors.textPrimary,
+                                              ),
+                                            ),
+                                          ),
+                                          if (exp.isVoided) ...[
+                                            const SizedBox(width: 6),
+                                            Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                      horizontal: 8,
+                                                      vertical: 2),
+                                              decoration: BoxDecoration(
+                                                color: AppColors.redBg,
+                                                borderRadius:
+                                                    BorderRadius.circular(20),
+                                              ),
+                                              child: const Text(
+                                                'Voided',
+                                                style: TextStyle(
+                                                  fontSize: 10,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: AppColors.red,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ],
                                       ),
                                       Text(
                                         '${exp.invoiceNo} · ${exp.category} · ${DateFormat('MMM dd, h:mm a').format(exp.expenseDate)}',
@@ -2436,13 +2636,37 @@ class _AllTransactionsScreenState
                                     ],
                                   ),
                                 ),
-                                Text(
-                                  '-${CurrencyFormatter.format(exp.amount)}',
-                                  style: const TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w800,
-                                    color: AppColors.dangerText,
-                                  ),
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    Text(
+                                      '-${CurrencyFormatter.format(exp.amount)}',
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w800,
+                                        decoration: exp.isVoided
+                                            ? TextDecoration.lineThrough
+                                            : null,
+                                        color: exp.isVoided
+                                            ? AppColors.textMuted
+                                            : AppColors.dangerText,
+                                      ),
+                                    ),
+                                    if (canVoidExpense)
+                                      InkWell(
+                                        onTap: () => widget.onVoidExpense(exp),
+                                        child: const Padding(
+                                          padding: EdgeInsets.only(top: 4),
+                                          child: Text(
+                                            'Void',
+                                            style: TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w700,
+                                                color: AppColors.dangerText),
+                                          ),
+                                        ),
+                                      ),
+                                  ],
                                 ),
                               ],
                             ),
