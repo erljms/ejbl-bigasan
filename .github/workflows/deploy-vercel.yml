@@ -25,8 +25,9 @@ jobs:
         run: |
           missing=0
           for var in SUPABASE_URL SUPABASE_ANON_KEY VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID; do
-            if [ -z "${!var}" ]; then
-              echo "::error::Missing required GitHub Actions secret: $var"
+            cleaned=$(printf '%s' "${!var}" | tr -d '\r\n "')
+            if [ -z "$cleaned" ]; then
+              echo "::error::Missing or empty required GitHub Actions secret: $var"
               missing=1
             fi
           done
@@ -52,10 +53,15 @@ jobs:
         run: flutter test
 
       - name: Build Flutter Web PWA (release)
-        run: >
-          flutter build web --release
-          --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }}
-          --dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }}
+        env:
+          RAW_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          RAW_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          CLEAN_SUPABASE_URL=$(printf '%s' "$RAW_SUPABASE_URL" | tr -d '\r\n "')
+          CLEAN_SUPABASE_ANON_KEY=$(printf '%s' "$RAW_SUPABASE_ANON_KEY" | tr -d '\r\n "')
+          flutter build web --release \
+            --dart-define="SUPABASE_URL=${CLEAN_SUPABASE_URL}" \
+            --dart-define="SUPABASE_ANON_KEY=${CLEAN_SUPABASE_ANON_KEY}"
 
       - name: Copy Vercel routing & PWA cache headers config
         run: cp vercel.json build/web/vercel.json
@@ -69,8 +75,13 @@ jobs:
         run: npm install --global vercel@latest
 
       - name: Deploy build/web to Vercel Production
+        working-directory: build/web
         env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-        run: vercel deploy build/web --prod --yes --token="$VERCEL_TOKEN"
+          RAW_VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          RAW_VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          RAW_VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          CLEAN_VERCEL_TOKEN=$(printf '%s' "$RAW_VERCEL_TOKEN" | tr -d '\r\n "')
+          export VERCEL_ORG_ID=$(printf '%s' "$RAW_VERCEL_ORG_ID" | tr -d '\r\n "')
+          export VERCEL_PROJECT_ID=$(printf '%s' "$RAW_VERCEL_PROJECT_ID" | tr -d '\r\n "')
+          vercel deploy --prod --yes --token="$CLEAN_VERCEL_TOKEN"
