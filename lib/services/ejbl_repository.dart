@@ -1,11 +1,13 @@
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../core/utils/device_context.dart';
 import '../models/user_profile.dart';
 import '../models/rice_variety.dart';
 import '../models/stock_batch.dart';
 import '../models/sale_model.dart';
 import '../models/expense_model.dart';
 import '../models/consignment_client.dart';
+import '../models/login_audit_model.dart';
 import '../models/void_audit_model.dart';
 import '../models/bir_entry_model.dart';
 import '../models/ejbl_models.dart' as api;
@@ -51,6 +53,7 @@ class EjblRepository {
   final List<ExpenseModel> _expenses = [];
   final List<ConsignmentClient> _consignmentClients = [];
   final List<VoidAuditModel> _voidAuditLogs = [];
+  final List<LoginAuditModel> _loginAuditLogs = [];
   final List<BirEntryModel> _birEntries = [];
   final List<CapitalEntryModel> _capitalEntries = [];
 
@@ -66,8 +69,11 @@ class EjblRepository {
   List<ConsignmentClient> getConsignmentClients() =>
       List.unmodifiable(_consignmentClients);
   List<VoidAuditModel> getVoidAuditLogs() => List.unmodifiable(_voidAuditLogs);
+  List<LoginAuditModel> getLoginAuditLogs() =>
+      List.unmodifiable(_loginAuditLogs);
   List<BirEntryModel> getBirEntries(String bookType) =>
       _birEntries.where((e) => e.bookType == bookType).toList();
+  List<BirEntryModel> getAllBirEntries() => List.unmodifiable(_birEntries);
   List<CapitalEntryModel> getCapitalEntries() =>
       List.unmodifiable(_capitalEntries);
 
@@ -163,8 +169,24 @@ class EjblRepository {
       isActive: apiProfile.isActive,
     );
 
+    await _tryLogUserActivity('login');
     await syncFromSupabase();
     return currentUser;
+  }
+
+  Future<void> _tryLogUserActivity(String eventType) async {
+    if (!isSupabaseConfigured || !isSupabaseConnected) return;
+    try {
+      final ctx = DeviceContext.capture();
+      await _backend!.logUserActivity(
+        eventType: eventType,
+        platform: ctx.platform,
+        deviceInfo: ctx.deviceInfo,
+        locationLabel: ctx.locationLabel,
+      );
+    } catch (_) {
+      // Non-fatal if Migration 005 has not been applied yet.
+    }
   }
 
   Future<UserProfile?> restoreSession() async {
@@ -192,6 +214,7 @@ class EjblRepository {
 
   Future<void> signOut() async {
     if (isSupabaseConfigured) {
+      await _tryLogUserActivity('logout');
       await _backend!.signOut();
     }
     _riceVarieties.clear();
@@ -201,6 +224,7 @@ class EjblRepository {
     _expenses.clear();
     _consignmentClients.clear();
     _voidAuditLogs.clear();
+    _loginAuditLogs.clear();
     _birEntries.clear();
     _capitalEntries.clear();
     _latestReconciliation = null;
@@ -504,6 +528,17 @@ class EjblRepository {
           voidedAt: DateTime.parse(v['voided_at'] as String),
         );
       }));
+    }
+
+    // 8b. Login activity audit logs (Admin only)
+    _loginAuditLogs.clear();
+    if (currentUser.isAdmin) {
+      try {
+        final loginRows = await backend.getLoginAuditLogs(limit: 100);
+        _loginAuditLogs.addAll(loginRows.map(LoginAuditModel.fromJson));
+      } catch (_) {
+        // Non-fatal if Migration 005 has not been applied yet.
+      }
     }
 
     // 9. BIR Books & Capital Entries (Admin only)

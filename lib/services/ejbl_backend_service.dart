@@ -106,6 +106,31 @@ class EjblBackendService {
     return List<Map<String, dynamic>>.from(rows as List);
   }
 
+  /// RPC 8: Records immutable login/logout event with platform and origin context.
+  Future<void> logUserActivity({
+    required String eventType,
+    required String platform,
+    String? deviceInfo,
+    required String locationLabel,
+  }) async {
+    await _client.rpc('log_user_activity', params: {
+      'p_event_type': eventType,
+      'p_platform': platform,
+      'p_device_info': deviceInfo,
+      'p_location_label': locationLabel,
+    });
+  }
+
+  Future<List<Map<String, dynamic>>> getLoginAuditLogs({int limit = 100}) async {
+    final rows = await _client
+        .from('login_audit_logs')
+        .select()
+        .order('logged_at', ascending: false)
+        .limit(limit);
+
+    return List<Map<String, dynamic>>.from(rows as List);
+  }
+
   Future<List<Map<String, dynamic>>> getBirEntries({
     String? bookType, // 'GL' | 'CRJ' | 'CDJ' | 'GJ'
     int limit = 100,

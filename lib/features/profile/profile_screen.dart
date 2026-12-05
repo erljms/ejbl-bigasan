@@ -1,8 +1,15 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+import 'package:printing/printing.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/input_validator.dart';
+import '../../core/utils/store_backup_builder.dart';
+import '../../models/login_audit_model.dart';
 import '../../models/user_profile.dart';
+import '../../models/void_audit_model.dart';
 import '../../providers/app_providers.dart';
 import '../../widgets/app_header.dart';
 
@@ -629,6 +636,58 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         width: 38,
                         height: 38,
                         decoration: BoxDecoration(
+                          color: AppColors.greenTint,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Icon(Icons.history_rounded,
+                            size: 19, color: AppColors.green),
+                      ),
+                      title: const Text('Activity & Audit Trail',
+                          style: TextStyle(
+                              fontSize: 13, fontWeight: FontWeight.w700)),
+                      subtitle: const Text(
+                          'Login activity (who, when, where) and void logs',
+                          style:
+                              TextStyle(fontSize: 11, color: AppColors.muted)),
+                      trailing: const Icon(Icons.chevron_right,
+                          size: 18, color: AppColors.muted),
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) => const _AuditTrailScreen()),
+                        );
+                      },
+                    ),
+                    const Divider(height: 1, color: Color(0xFFEDF0EE)),
+                    ListTile(
+                      leading: Container(
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(
+                          color: AppColors.greenTint,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Icon(Icons.cloud_download_outlined,
+                            size: 19, color: AppColors.green),
+                      ),
+                      title: const Text('Backup store data',
+                          style: TextStyle(
+                              fontSize: 13, fontWeight: FontWeight.w700)),
+                      subtitle: const Text(
+                          'Download JSON backup or printable backup PDF',
+                          style:
+                              TextStyle(fontSize: 11, color: AppColors.muted)),
+                      trailing: const Icon(Icons.chevron_right,
+                          size: 18, color: AppColors.muted),
+                      onTap: () => _showBackupDataDialog(user),
+                    ),
+                    const Divider(height: 1, color: Color(0xFFEDF0EE)),
+                    ListTile(
+                      leading: Container(
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(
                           color: AppColors.amberBg,
                           borderRadius: BorderRadius.circular(10),
                         ),
@@ -684,6 +743,194 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  void _showBackupDataDialog(UserProfile user) {
+    final repo = ref.read(ejblRepoProvider);
+    final varieties = ref.read(riceVarietiesProvider);
+    final batches = ref.read(activeStockBatchesProvider);
+    final clients = ref.read(consignmentClientsProvider);
+    final sales = ref.read(salesProvider);
+    final expenses = ref.read(expensesProvider);
+    final capitalEntries = ref.read(capitalEntriesProvider);
+    final birEntries = repo.getAllBirEntries();
+    final voidLogs = ref.read(voidAuditLogsProvider);
+    final loginLogs = ref.read(loginAuditLogsProvider);
+    final dateStamp = DateFormat('yyyyMMdd_HHmm').format(DateTime.now());
+    final exporter = user.fullName.isNotEmpty ? user.fullName : 'EJBL Owner';
+
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Row(
+          children: [
+            Icon(Icons.cloud_download_outlined, color: AppColors.green),
+            SizedBox(width: 8),
+            Text('Backup Store Data',
+                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+          ],
+        ),
+        content: SizedBox(
+          width: 360,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Export a complete snapshot of your live EJBL Bigasan inventory, sales, expenses, BIR ledgers, and audit trail.',
+                  style: TextStyle(fontSize: 12, color: AppColors.muted),
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppColors.accentMint.withValues(alpha: 0.4),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: AppColors.line),
+                  ),
+                  child: Column(
+                    children: [
+                      _backupCountRow('Rice Varieties & Batches',
+                          '${varieties.length} / ${batches.length}'),
+                      const SizedBox(height: 4),
+                      _backupCountRow('Sales & Expenses',
+                          '${sales.length} / ${expenses.length}'),
+                      const SizedBox(height: 4),
+                      _backupCountRow('Consignment Clients & Capital',
+                          '${clients.length} / ${capitalEntries.length}'),
+                      const SizedBox(height: 4),
+                      _backupCountRow('BIR Ledger Entries',
+                          '${birEntries.length} rows'),
+                      const SizedBox(height: 4),
+                      _backupCountRow('Login & Void Audit Logs',
+                          '${loginLogs.length} / ${voidLogs.length}'),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    final jsonStr = StoreBackupBuilder.buildBackupJson(
+                      exportedBy: exporter,
+                      riceVarieties: varieties,
+                      stockBatches: batches,
+                      suppliers: repo.suppliers,
+                      consignmentClients: clients,
+                      sales: sales,
+                      expenses: expenses,
+                      capitalEntries: capitalEntries,
+                      birEntries: birEntries,
+                      voidAuditLogs: voidLogs,
+                      loginAuditLogs: loginLogs,
+                    );
+                    await Clipboard.setData(ClipboardData(text: jsonStr));
+                    if (ctx.mounted) {
+                      Navigator.pop(ctx);
+                    }
+                    if (!mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content:
+                            Text('Full store JSON backup copied to clipboard.'),
+                        backgroundColor: AppColors.green,
+                      ),
+                    );
+                  },
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(42),
+                    side: const BorderSide(color: AppColors.line),
+                  ),
+                  icon: const Icon(Icons.copy_rounded, size: 17),
+                  label: const Text('Copy JSON Backup'),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    final jsonStr = StoreBackupBuilder.buildBackupJson(
+                      exportedBy: exporter,
+                      riceVarieties: varieties,
+                      stockBatches: batches,
+                      suppliers: repo.suppliers,
+                      consignmentClients: clients,
+                      sales: sales,
+                      expenses: expenses,
+                      capitalEntries: capitalEntries,
+                      birEntries: birEntries,
+                      voidAuditLogs: voidLogs,
+                      loginAuditLogs: loginLogs,
+                    );
+                    Navigator.pop(ctx);
+                    await Printing.sharePdf(
+                      bytes: Uint8List.fromList(utf8.encode(jsonStr)),
+                      filename: 'EJBL_Backup_$dateStamp.json',
+                    );
+                  },
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(42),
+                    side: const BorderSide(color: AppColors.line),
+                  ),
+                  icon: const Icon(Icons.download_rounded, size: 17),
+                  label: const Text('Download JSON File'),
+                ),
+                const SizedBox(height: 8),
+                ElevatedButton.icon(
+                  onPressed: () async {
+                    Navigator.pop(ctx);
+                    await Printing.layoutPdf(
+                      name: 'EJBL_Store_Backup_$dateStamp.pdf',
+                      onLayout: (_) async =>
+                          StoreBackupBuilder.buildBackupPdfBytes(
+                        exportedBy: exporter,
+                        cashBoxBalance: repo.cashBoxBalance,
+                        gcashBalance: repo.gcashBalance,
+                        riceVarieties: varieties,
+                        stockBatches: batches,
+                        consignmentClients: clients,
+                        sales: sales,
+                        expenses: expenses,
+                        capitalEntries: capitalEntries,
+                        birEntries: birEntries,
+                        voidAuditLogs: voidLogs,
+                        loginAuditLogs: loginLogs,
+                      ),
+                    );
+                  },
+                  style: ElevatedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(42),
+                    backgroundColor: AppColors.green,
+                    foregroundColor: Colors.white,
+                  ),
+                  icon: const Icon(Icons.picture_as_pdf_outlined, size: 17),
+                  label: const Text('Export Backup PDF'),
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _backupCountRow(String label, String value) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(label, style: const TextStyle(fontSize: 11, color: AppColors.muted)),
+        Text(value,
+            style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+                color: AppColors.ink)),
+      ],
     );
   }
 
@@ -1201,6 +1448,302 @@ class _ArchiveScreenState extends ConsumerState<_ArchiveScreen> {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _AuditTrailScreen extends ConsumerStatefulWidget {
+  const _AuditTrailScreen();
+
+  @override
+  ConsumerState<_AuditTrailScreen> createState() => _AuditTrailScreenState();
+}
+
+class _AuditTrailScreenState extends ConsumerState<_AuditTrailScreen> {
+  int _tabIndex = 0; // 0: Login Activity, 1: Void Audit
+
+  @override
+  Widget build(BuildContext context) {
+    final loginLogs = ref.watch(loginAuditLogsProvider);
+    final voidLogs = ref.watch(voidAuditLogsProvider);
+    final timeFmt = DateFormat('MMM dd, yyyy h:mm a');
+
+    return Scaffold(
+      appBar: const AppHeader(title: 'Activity & Audit Trail'),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'SECURITY & ACCOUNTABILITY',
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 1.5,
+                color: AppColors.greenDark,
+              ),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'Activity & Audit Trail',
+              style: TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.w800,
+                color: AppColors.ink,
+              ),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'Tracks who signed in, exact timestamp, platform/origin, and preserved voided transactions.',
+              style: TextStyle(fontSize: 12, color: AppColors.muted),
+            ),
+            const SizedBox(height: 16),
+            OutlinedButton(
+              onPressed: () => Navigator.pop(context),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(44),
+                backgroundColor: Colors.white,
+                side: const BorderSide(color: AppColors.line),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10)),
+              ),
+              child: const Text(
+                'Back to Profile',
+                style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.ink),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF4F6F5),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppColors.line),
+              ),
+              child: Row(
+                children: [
+                  _buildTabChip('Login Activity (${loginLogs.length})', 0),
+                  _buildTabChip('Void Audit (${voidLogs.length})', 1),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            if (_tabIndex == 0)
+              _buildLoginLogsList(loginLogs, timeFmt)
+            else
+              _buildVoidLogsList(voidLogs, timeFmt),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTabChip(String label, int index) {
+    final active = _tabIndex == index;
+    return Expanded(
+      child: InkWell(
+        onTap: () => setState(() => _tabIndex = index),
+        borderRadius: BorderRadius.circular(8),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 9),
+          decoration: BoxDecoration(
+            color: active ? Colors.white : Colors.transparent,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: active ? AppColors.ink : AppColors.muted,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLoginLogsList(
+      List<LoginAuditModel> logs, DateFormat timeFmt) {
+    if (logs.isEmpty) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(13),
+          border: Border.all(color: AppColors.line),
+        ),
+        child: const Text(
+          'No login activity recorded yet. Ensure Migration 005 (005_login_audit_logs.sql) is applied and sign in to log who, when, and where.',
+          style: TextStyle(fontSize: 12, color: AppColors.muted),
+        ),
+      );
+    }
+
+    return Column(
+      children: logs.map((log) {
+        final isLogin = log.isLogin;
+        return Container(
+          margin: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(13),
+            border: Border.all(color: AppColors.line),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${log.userFullName} (${log.userRole.toUpperCase()})',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.ink,
+                      ),
+                    ),
+                  ),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: isLogin
+                          ? AppColors.badgeGreenBg
+                          : AppColors.amberBg,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      isLogin ? 'SIGNED IN' : 'SIGNED OUT',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        color: isLogin
+                            ? AppColors.badgeGreenText
+                            : AppColors.amberText,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                log.userEmail,
+                style: const TextStyle(fontSize: 11, color: AppColors.muted),
+              ),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  const Icon(Icons.access_time_rounded,
+                      size: 13, color: AppColors.green),
+                  const SizedBox(width: 5),
+                  Text(
+                    timeFmt.format(log.loggedAt.toLocal()),
+                    style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.ink),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 3),
+              Row(
+                children: [
+                  const Icon(Icons.devices_rounded,
+                      size: 13, color: AppColors.green),
+                  const SizedBox(width: 5),
+                  Expanded(
+                    child: Text(
+                      '${log.platform} · ${log.locationLabel}'
+                      '${log.deviceInfo != null && log.deviceInfo!.isNotEmpty ? ' · ${log.deviceInfo}' : ''}',
+                      style: const TextStyle(
+                          fontSize: 11, color: AppColors.muted),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      }).toList(),
+    );
+  }
+
+  Widget _buildVoidLogsList(
+      List<VoidAuditModel> logs, DateFormat timeFmt) {
+    if (logs.isEmpty) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(13),
+          border: Border.all(color: AppColors.line),
+        ),
+        child: const Text(
+          'No voided sales or expenses recorded.',
+          style: TextStyle(fontSize: 12, color: AppColors.muted),
+        ),
+      );
+    }
+
+    return Column(
+      children: logs.map((v) {
+        return Container(
+          margin: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(13),
+            border: Border.all(color: AppColors.line),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'VOID ${v.recordType.toUpperCase()}',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.red,
+                    ),
+                  ),
+                  Text(
+                    timeFmt.format(v.voidedAt.toLocal()),
+                    style:
+                        const TextStyle(fontSize: 11, color: AppColors.muted),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                v.reason,
+                style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.ink),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Voided by: ${v.voidedByName}',
+                style: const TextStyle(fontSize: 11, color: AppColors.muted),
+              ),
+            ],
+          ),
+        );
+      }).toList(),
     );
   }
 }

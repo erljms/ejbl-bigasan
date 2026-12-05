@@ -9,6 +9,7 @@ import '../models/stock_batch.dart';
 import '../models/sale_model.dart';
 import '../models/expense_model.dart';
 import '../models/consignment_client.dart';
+import '../models/login_audit_model.dart';
 import '../models/void_audit_model.dart';
 import '../models/bir_entry_model.dart';
 
@@ -103,6 +104,12 @@ final voidAuditLogsProvider = Provider<List<VoidAuditModel>>((ref) {
   ref.watch(appDataNotifierProvider);
   final repo = ref.watch(ejblRepoProvider);
   return repo.getVoidAuditLogs();
+});
+
+final loginAuditLogsProvider = Provider<List<LoginAuditModel>>((ref) {
+  ref.watch(appDataNotifierProvider);
+  final repo = ref.watch(ejblRepoProvider);
+  return repo.getLoginAuditLogs();
 });
 
 final birEntriesProvider = Provider.family<List<BirEntryModel>, String>((ref, bookType) {

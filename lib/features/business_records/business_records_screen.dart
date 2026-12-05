@@ -3,10 +3,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:printing/printing.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/currency_formatter.dart';
 import '../../core/utils/fifo_insights.dart';
 import '../../core/utils/input_validator.dart';
+import '../../core/utils/sales_report_builder.dart';
 import '../../models/consignment_client.dart';
 import '../../models/expense_model.dart';
 import '../../providers/app_providers.dart';
@@ -330,6 +332,147 @@ class _BusinessRecordsScreenState extends ConsumerState<BusinessRecordsScreen> {
     );
   }
 
+  Future<void> _showSalesReportDialog() async {
+    SalesReportPeriod selectedPeriod = SalesReportPeriod.last30Days;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (dialogCtx, setDialogState) {
+          final sales = ref.read(salesProvider);
+          final expenses = ref.read(expensesProvider);
+          final user = ref.read(currentUserProvider);
+          final summary = SalesReportBuilder.summarize(
+            sales: sales,
+            expenses: expenses,
+            period: selectedPeriod,
+          );
+
+          return AlertDialog(
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            title: const Row(
+              children: [
+                Icon(Icons.assessment_outlined, color: AppColors.primaryDark),
+                SizedBox(width: 8),
+                Text('Sales & Profit Report',
+                    style:
+                        TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+              ],
+            ),
+            content: SizedBox(
+              width: 360,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Select a reporting window (includes SI, NSI, & B2B Consignments):',
+                      style: TextStyle(
+                          fontSize: 12, color: AppColors.textSecondary),
+                    ),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<SalesReportPeriod>(
+                      initialValue: selectedPeriod,
+                      decoration: InputDecoration(
+                        labelText: 'Report Period',
+                        border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10)),
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 10),
+                      ),
+                      items: SalesReportPeriod.values
+                          .map((p) => DropdownMenuItem(
+                                value: p,
+                                child: Text(p.label,
+                                    style: const TextStyle(fontSize: 13)),
+                              ))
+                          .toList(),
+                      onChanged: (val) {
+                        if (val != null) {
+                          setDialogState(() => selectedPeriod = val);
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 14),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: AppColors.accentMint.withValues(alpha: 0.4),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: AppColors.line),
+                      ),
+                      child: Column(
+                        children: [
+                          _reportPreviewRow('Active Sales',
+                              '${summary.activeSaleCount} (${summary.totalKgSold.toStringAsFixed(1)} kg)'),
+                          const SizedBox(height: 6),
+                          _reportPreviewRow('Total Sales Revenue',
+                              CurrencyFormatter.format(summary.totalRevenue)),
+                          const SizedBox(height: 6),
+                          _reportPreviewRow('FIFO Gross Profit',
+                              '${CurrencyFormatter.format(summary.grossProfit)} (${summary.grossMarginPct.toStringAsFixed(1)}%)'),
+                          const SizedBox(height: 6),
+                          _reportPreviewRow('Est. Net Profit (after OpEx)',
+                              CurrencyFormatter.format(summary.netProfit)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Cancel'),
+              ),
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primaryDark,
+                  foregroundColor: Colors.white,
+                ),
+                onPressed: () async {
+                  Navigator.pop(ctx);
+                  final slug = selectedPeriod.label
+                      .toLowerCase()
+                      .replaceAll(' ', '_');
+                  await Printing.layoutPdf(
+                    name: 'EJBL_Sales_Report_$slug.pdf',
+                    onLayout: (_) async => SalesReportBuilder.buildPdfBytes(
+                      summary,
+                      generatedBy: user.fullName.isNotEmpty
+                          ? user.fullName
+                          : 'EJBL User',
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.picture_as_pdf_outlined, size: 17),
+                label: const Text('Export PDF'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _reportPreviewRow(String label, String value) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(label,
+            style:
+                const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+        Text(value,
+            style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+                color: AppColors.textPrimary)),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(currentUserProvider);
@@ -353,29 +496,67 @@ class _BusinessRecordsScreenState extends ConsumerState<BusinessRecordsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'BUSINESS RECORDS',
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 1.5,
-                color: AppColors.primaryDark,
-              ),
-            ),
-            const SizedBox(height: 4),
-            const Text(
-              'Cashbook',
-              style: TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.w800,
-                color: AppColors.textPrimary,
-                letterSpacing: -0.5,
-              ),
-            ),
-            const SizedBox(height: 4),
-            const Text(
-              'Auto-populated from your daily store activity.',
-              style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'BUSINESS RECORDS',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 1.5,
+                          color: AppColors.primaryDark,
+                        ),
+                      ),
+                      SizedBox(height: 4),
+                      Text(
+                        'Cashbook',
+                        style: TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.textPrimary,
+                          letterSpacing: -0.5,
+                        ),
+                      ),
+                      SizedBox(height: 4),
+                      Text(
+                        'Auto-populated from your daily store activity.',
+                        style: TextStyle(
+                            fontSize: 13, color: AppColors.textSecondary),
+                      ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: OutlinedButton.icon(
+                    onPressed: _showSalesReportDialog,
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(116, 36),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 8),
+                      side: const BorderSide(color: AppColors.line),
+                      backgroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10)),
+                    ),
+                    icon: const Icon(Icons.assessment_outlined,
+                        size: 16, color: AppColors.primaryDark),
+                    label: const Text(
+                      'Sales Report',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 16),
 
